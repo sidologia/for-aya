@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>For Aya • A Gift Wrapped in Red, Blue & Purple</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet Map (No API Key Required) & EXIF GPS Reader -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+            handwriting: ['Caveat', 'cursive'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Deep Red, Blue & Purple Cosmic Gradient Background */
+    body {
+      background:
+        radial-gradient(circle at 15% 20%, rgba(225, 29, 72, 0.28), transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(37, 99, 235, 0.30), transparent 45%),
+        radial-gradient(circle at 50% 85%, rgba(147, 51, 234, 0.32), transparent 50%),
+        #090514;
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphism Cards */
+    .glass-card {
+      background: rgba(18, 12, 36, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Gift Wrapping Overlay Doors */
+    #giftOverlay {
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #giftOverlay.opened {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .gift-door-left,
+    .gift-door-right {
+      transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+      background: linear-gradient(135deg, #1b0b2e 0%, #2e1042 45%, #161b40 100%);
+    }
+    #giftOverlay.unwrapping .gift-door-left {
+      transform: translateX(-105%);
+    }
+    #giftOverlay.unwrapping .gift-door-right {
+      transform: translateX(105%);
+    }
+
+    /* Ribbon & Pull Tassel */
+    .ribbon-horizontal {
+      background: linear-gradient(90deg, #be123c, #e11d48, #9333ea, #2563eb, #1d4ed8);
+      box-shadow: 0 6px 25px rgba(225, 29, 72, 0.45);
+    }
+    .ribbon-vertical {
+      background: linear-gradient(180deg, #e11d48, #9333ea, #2563eb);
+      box-shadow: 0 0 30px rgba(147, 51, 234, 0.45);
+    }
+    #pullHandle {
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+      transition: transform 0.15s ease-out;
+    }
+    #pullHandle:active {
+      cursor: grabbing;
+    }
+
+    /* View Transitions */
+    .view-section {
+      display: none;
+      animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .view-section.active {
+      display: block;
+    }
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Vinyl Record Spin */
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .vinyl-spinning {
+      animation: spinVinyl 7s linear infinite;
+    }
+    .vinyl-paused {
+      animation-play-state: paused;
+    }
+
+    /* Dark Cosmic Filter for Map Tiles */
+    .tangier-map-tiles {
+      filter: brightness(108%) contrast(108%) saturate(125%);
+    }
+    .leaflet-container {
+      background: #0d081f !important;
+      font-family: 'Inter', sans-serif !important;
+    }
+    .leaflet-popup-content-wrapper {
+      background: rgba(15, 10, 32, 0.94) !important;
+      color: #f8fafc !important;
+      border: 1px solid rgba(244, 63, 94, 0.35) !important;
+      border-radius: 18px !important;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65) !important;
+      backdrop-filter: blur(12px);
+    }
+    .leaflet-popup-tip {
+      background: rgba(15, 10, 32, 0.94) !important;
+    }
+    .leaflet-popup-close-button {
+      color: #cbd5e1 !important;
+      font-size: 18px !important;
+      padding: 6px 8px !important;
+    }
+
+    /* Apple Photos-style Map Pin */
+    .apple-photo-pin {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: #ffffff;
+      padding: 3px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(225, 29, 72, 0.5);
+      position: relative;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .apple-photo-pin:hover {
+      transform: scale(1.16) translateY(-4px);
+      z-index: 999 !important;
+    }
+    .apple-photo-pin::after {
+      content: '';
+      position: absolute;
+      bottom: -7px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 7px 6px 0;
+      border-style: solid;
+      border-color: #ffffff transparent transparent transparent;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 10, 30, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #e11d48, #9333ea, #2563eb);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-rose-500 selection:text-white">
+
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- =====================================================================
+       INTRO SCREEN: INTERACTIVE "PULL THE RIBBON" GIFT WRAP
+       ===================================================================== -->
+  <div id="giftOverlay" class="fixed inset-0 z-40 flex items-center justify-center overflow-hidden">
+    <!-- Left & Right Wrapping Doors -->
+    <div class="gift-door-left absolute inset-y-0 left-0 w-1/2 border-r border-white/10"></div>
+    <div class="gift-door-right absolute inset-y-0 right-0 w-1/2 border-l border-white/10"></div>
+
+    <!-- Decorative Ribbon Bands -->
+    <div id="ribbonBands" class="absolute inset-0 pointer-events-none transition-opacity duration-500">
+      <div class="ribbon-horizontal absolute top-1/2 left-0 right-0 h-12 -translate-y-1/2 opacity-90"></div>
+      <div class="ribbon-vertical absolute top-0 bottom-0 left-1/2 w-12 -translate-x-1/2 opacity-90"></div>
+    </div>
+
+    <!-- Center Gift Tag & Interactive Pull Cord -->
+    <div id="giftCenterContent" class="relative z-10 flex flex-col items-center text-center px-6 max-w-md">
+      <div class="glass-card rounded-3xl px-7 py-6 border border-rose-400/30 shadow-2xl mb-6">
+        <span class="inline-block px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-widest bg-gradient-to-r from-rose-500/25 via-purple-500/25 to-blue-500/25 text-rose-200 border border-rose-400/30 mb-2">
+          A Little Something For Aya
+        </span>
+        <h1 class="font-serif text-3xl sm:text-4xl font-bold bg-gradient-to-r from-rose-300 via-purple-200 to-blue-300 bg-clip-text text-transparent">
+          Wrapped Just For You
+        </h1>
+        <p class="text-slate-300 text-xs sm:text-sm mt-2">
+          Pull the crimson ribbon tassel downward (or tap it) to untie your gift.
+        </p>
+      </div>
+
+      <!-- Bow Knot + Stretchy Cord + Pull Tassel -->
+      <div class="flex flex-col items-center">
+        <!-- Satin Bow -->
+        <div id="bowKnot" class="text-5xl sm:text-6xl drop-shadow-[0_8px_20px_rgba(225,29,72,0.65)] transition-transform duration-300 select-none">
+          🎀
+        </div>
+
+        <!-- Dynamic Stretch Cord -->
+        <div id="pullCord" class="w-1.5 h-16 rounded-full bg-gradient-to-b from-rose-500 via-purple-500 to-blue-500 shadow-lg"></div>
+
+        <!-- Draggable / Tappable Tassel Handle -->
+        <button id="pullHandle" type="button" aria-label="Pull ribbon to open gift"
+          class="group relative flex flex-col items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-rose-600 via-purple-600 to-blue-600 p-1 shadow-[0_10px_30px_rgba(225,29,72,0.55)] hover:scale-105 focus:outline-none">
+          <div class="w-full h-full rounded-full bg-[#120b24] flex flex-col items-center justify-center border border-white/20">
+            <span class="text-lg">↓</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-200">Pull</span>
+          </div>
+        </button>
+
+        <!-- Pull Progress Meter -->
+        <div class="w-36 h-1.5 bg-white/10 rounded-full overflow-hidden mt-4">
+          <div id="pullProgressFill" class="h-full w-0 bg-gradient-to-r from-rose-500 via-purple-500 to-blue-500 transition-all duration-75"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       TOP NAVIGATION BAR
+       ===================================================================== -->
+  <header class="sticky top-0 z-[1100] backdrop-blur-md bg-[#090514]/85 border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <button type="button" onclick="navigateTo('hubView')" class="flex items-center gap-2.5 text-left group">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 via-purple-600 to-blue-600 flex items-center justify-center text-base shadow-md group-hover:scale-105 transition-transform">
+          🎁
+        </span>
+        <div>
+          <span class="font-serif font-bold text-base sm:text-lg text-white tracking-wide">For Aya</span>
+          <span class="hidden sm:inline-block text-xs text-purple-300/80 ml-2">Red • Blue • Purple</span>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <button id="backToHubBtn" type="button" onclick="navigateTo('hubView')"
+          class="hidden px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs sm:text-sm font-medium text-white border border-white/15 transition-all">
+          ← All Gifts
+        </button>
+        <button type="button" onclick="rewrapGift()"
+          class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600/30 via-purple-600/30 to-blue-600/30 hover:from-rose-600/50 hover:to-blue-600/50 text-xs sm:text-sm font-medium text-rose-100 border border-rose-400/30 transition-all">
+          🎀 Re-wrap
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MAIN CONTENT CONTAINER
+       ===================================================================== -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+
+    <!-- ===================================================================
+         HOME HUB: PROGRESS BAR + 2 MAIN GIFTS + UNLOCKABLE FINAL LETTER
+         =================================================================== -->
+    <section id="hubView" class="view-section active">
+      <div class="text-center max-w-2xl mx-auto mb-8">
+        <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-purple-500/20 text-purple-200 border border-purple-400/30 mb-3">
+          Two Pieces of My Heart
+        </span>
+        <h2 class="font-serif text-3xl sm:text-5xl font-bold text-white leading-tight">
+          Choose a Gift to Open
+        </h2>
+        <p class="text-slate-300 text-sm sm:text-base mt-3">
+          Explore both gifts below to unlock a final keepsake letter written just for you.
+        </p>
+      </div>
+
+      <!-- Exploration Progress Tracker -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 max-w-2xl mx-auto mb-10 border border-purple-400/25">
+        <div class="flex items-center justify-between text-xs sm:text-sm mb-2.5">
+          <span id="progressLabel" class="font-medium text-purple-200">
+            Gifts Explored: <strong class="text-white">0 / 2</strong>
+          </span>
+          <span id="progressHint" class="text-slate-400 text-xs">
+            Open both gifts to unlock the Final Letter
+          </span>
+        </div>
+        <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden p-0.5">
+          <div id="hubProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-rose-500 via-purple-500 to-blue-500 transition-all duration-700"></div>
+        </div>
+      </div>
+
+      <!-- 2 Main Gift Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto mb-8">
+        <!-- Gift 1 Card: Sky & Mixtape -->
+        <button type="button" onclick="navigateTo('skyView')"
+          class="glass-card rounded-3xl p-6 sm:p-7 text-left group hover:-translate-y-1.5 transition-all duration-300 border border-purple-500/25 hover:border-purple-400/60 relative overflow-hidden flex flex-col justify-between">
+          <div class="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-purple-600/20 blur-2xl group-hover:bg-purple-500/30 transition-all"></div>
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="w-13 h-13 rounded-2xl bg-gradient-to-br from-purple-500 to-blue-600 flex items-center justify-center text-2xl shadow-lg p-3">
+                🌌
+              </span>
+              <span id="badge-skyView" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-slate-300 border border-white/10">
+                Gift 01
+              </span>
+            </div>
+            <h3 class="font-serif text-2xl font-bold text-white group-hover:text-purple-200 transition-colors">
+              Tangier Sky &amp; Mixtape
+            </h3>
+            <p class="text-slate-300 text-sm mt-2.5 leading-relaxed">
+              The exact night sky over Tangier on September 26th when we first texted, paired with our 4-song vinyl player.
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-semibold text-purple-300">
+            <span>Explore Sky &amp; Vinyl</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+
+        <!-- Gift 2 Card: Tangier Map -->
+        <button type="button" onclick="navigateTo('mapView')"
+          class="glass-card rounded-3xl p-6 sm:p-7 text-left group hover:-translate-y-1.5 transition-all duration-300 border border-blue-500/25 hover:border-blue-400/60 relative overflow-hidden flex flex-col justify-between">
+          <div class="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-blue-600/20 blur-2xl group-hover:bg-blue-500/30 transition-all"></div>
+          <div>
+            <div class="flex items-center justify-between mb-5">
+              <span class="w-13 h-13 rounded-2xl bg-gradient-to-br from-blue-500 to-rose-600 flex items-center justify-center text-2xl shadow-lg p-3">
+                🗺️
+              </span>
+              <span id="badge-mapView" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-slate-300 border border-white/10">
+                Gift 02
+              </span>
+            </div>
+            <h3 class="font-serif text-2xl font-bold text-white group-hover:text-blue-200 transition-colors">
+              Our Map of Tangier
+            </h3>
+            <p class="text-slate-300 text-sm mt-2.5 leading-relaxed">
+              An Apple Photos-style memory map pinning our favorite moments, sunsets, stray cats, and walks across Tangier.
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-semibold text-blue-300">
+            <span>Open Tangier Map</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Unlockable Final Gift Banner Card -->
+      <div class="max-w-4xl mx-auto">
+        <button id="secretGiftCard" type="button" onclick="handleSecretCardClick()"
+          class="w-full glass-card rounded-3xl p-6 sm:p-7 text-left border border-white/15 transition-all duration-500 relative overflow-hidden opacity-75">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div id="secretIcon" class="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-2xl shrink-0">
+                🔒
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="secretBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-white/10 text-slate-300">
+                    Locked • Final Gift
+                  </span>
+                </div>
+                <h3 id="secretTitle" class="font-serif text-xl sm:text-2xl font-bold text-slate-200 mt-1">
+                  To Aya, My Beloved (Final Letter)
+                </h3>
+                <p id="secretDesc" class="text-xs sm:text-sm text-slate-400 mt-1">
+                  Visit both gifts above to break the wax seal on this final letter.
+                </p>
+              </div>
+            </div>
+            <span id="secretAction" class="px-4 py-2.5 rounded-xl bg-white/10 text-xs font-semibold text-slate-300 self-start sm:self-center shrink-0">
+              0 / 2 Opened
+            </span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 1: GIFT 1 — TANGIER NIGHT SKY (SEPT 26) & VINYL MIXTAPE
+         =================================================================== -->
+    <section id="skyView" class="view-section">
+      <div class="text-center max-w-2xl mx-auto mb-8">
+        <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-purple-500/20 text-purple-200 border border-purple-400/30 mb-3">
+          Gift One • September 26th • Tangier, Morocco
+        </span>
+        <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white">Our Sky &amp; Soundtrack</h2>
+        <p class="text-slate-300 text-sm mt-2">
+          The stars &amp; Full Harvest Moon above Tangier (<code class="text-purple-300">35.7595° N, 5.8340° W</code>) the night we first texted—paired with our songs.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        <!-- Left: Interactive Tangier Star Map -->
+        <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-6 border border-purple-400/30">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-serif text-lg sm:text-xl font-bold text-white">Tangier Night Sky • Sept 26</h3>
+              <p class="text-xs text-slate-400">Move across the sky to reveal constellations above the Strait</p>
+            </div>
+            <span id="constellationBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30">
+              🌕 Full Harvest Moon (99.6%)
+            </span>
+          </div>
+
+          <div class="relative w-full h-80 sm:h-96 rounded-2xl overflow-hidden border border-white/15 bg-[#05030c]">
+            <canvas id="starMapCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Right: Vinyl Turntable & Exclusive MP3 Tracklist -->
+        <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 border border-rose-400/30">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-300">Tangier Mixtape</span>
+              <h3 id="nowPlayingTitle" class="font-serif text-xl font-bold text-white mt-0.5">
+                Stop Crying Your Heart Out
+              </h3>
+              <p id="nowPlayingArtist" class="text-xs text-purple-200">Oasis • 5:03</p>
+            </div>
+          </div>
+
+          <!-- Vinyl Disc Visual -->
+          <div class="flex items-center justify-center my-5">
+            <div id="vinylDisc" class="vinyl-spinning vinyl-paused w-40 h-40 sm:w-44 sm:h-44 rounded-full bg-gradient-to-br from-neutral-900 via-neutral-800 to-black border-4 border-white/15 shadow-[0_12px_35px_rgba(225,29,72,0.35)] flex items-center justify-center relative">
+              <div class="absolute inset-3 rounded-full border border-white/10"></div>
+              <div class="absolute inset-6 rounded-full border border-white/10"></div>
+              <div class="absolute inset-9 rounded-full border border-white/10"></div>
+              <div class="w-16 h-16 rounded-full bg-gradient-to-br from-rose-600 via-purple-600 to-blue-600 flex items-center justify-center border-2 border-white/40">
+                <div class="w-3.5 h-3.5 rounded-full bg-[#090514]"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scrubber & Time -->
+          <div class="mb-4">
+            <input id="audioSeekBar" type="range" min="0" max="100" value="0"
+              class="w-full accent-rose-500 cursor-pointer h-1.5 bg-white/15 rounded-lg" />
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+              <span id="audioCurrentTime">0:00</span>
+              <span id="audioStatusText" class="text-purple-300">Ready</span>
+              <span id="audioDurationTime">5:03</span>
+            </div>
+          </div>
+
+          <!-- Transport Buttons -->
+          <div class="flex items-center justify-center gap-3 mb-5">
+            <button type="button" onclick="prevTrack()"
+              class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-sm border border-white/15">
+              ⏮
+            </button>
+            <button id="playPauseBtn" type="button" onclick="togglePlayPause()"
+              class="px-6 py-3 rounded-full bg-gradient-to-r from-rose-600 via-purple-600 to-blue-600 hover:opacity-95 text-white font-semibold text-sm shadow-lg flex items-center gap-2">
+              <span id="playPauseIcon">▶</span>
+              <span id="playPauseLabel">Play Track</span>
+            </button>
+            <button type="button" onclick="nextTrack()"
+              class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-sm border border-white/15">
+              ⏭
+            </button>
+          </div>
+
+          <!-- Sandbox Local MP3 Linker Helper (shown only if sandbox blocks direct relative file access) -->
+          <div id="mp3LinkHelper" class="hidden mb-4 p-3 rounded-2xl bg-rose-500/15 border border-rose-400/35 text-xs text-rose-100">
+            <p class="mb-2">
+              This preview sandbox cannot auto-read local MP3 files until hosted together. Link your 4 MP3 files once to listen right here:
+            </p>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer">
+              <span>📂 Link Your 4 MP3s</span>
+              <input type="file" id="manualMp3Input" accept="audio/*" multiple class="hidden" onchange="handleManualMp3Files(event)" />
+            </label>
+          </div>
+
+          <!-- Tracklist -->
+          <div id="playlistContainer" class="space-y-2.5"></div>
+          <audio id="directAudioPlayer" preload="metadata"></audio>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 2: GIFT 2 — APPLE PHOTOS-STYLE MAP OF TANGIER
+         =================================================================== -->
+    <section id="mapView" class="view-section">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <div>
+          <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-blue-500/20 text-blue-200 border border-blue-400/30 mb-2">
+            Gift Two • 31 Memories Across Tangier
+          </span>
+          <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white">Our Map of Tangier</h2>
+          <p class="text-slate-300 text-xs sm:text-sm mt-1">
+            Tap any photo pin on the map (or select a card below) to revisit each moment in Tangier.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="fitAllTangierPins()"
+            class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white border border-white/15">
+            🧭 Fit All Pins
+          </button>
+          <label class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 via-purple-600 to-blue-600 hover:opacity-95 text-xs font-semibold text-white cursor-pointer shadow-md">
+            <span>📸 Sync Photo GPS / Files</span>
+            <input type="file" id="exifPhotoInput" accept="image/*" multiple class="hidden" onchange="handleExifPhotoUpload(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Interactive Leaflet Map -->
+      <div class="glass-card rounded-3xl p-2.5 sm:p-3 border border-blue-400/30 mb-7 shadow-2xl relative">
+        <div id="mapTileErrorBanner" class="hidden mb-2.5 px-4 py-2.5 rounded-2xl bg-rose-500/20 border border-rose-400/45 text-xs text-rose-100 flex items-center justify-between gap-3">
+          <span>
+            <strong class="text-rose-200">Map Tile / API Key Notice:</strong> External map tiles could not load (missing API key or network/referrer restriction). Switching to offline vector Tangier map fallback.
+          </span>
+          <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-rose-200 hover:text-white font-bold px-2">✕</button>
+        </div>
+        <div id="tangierMapContainer" class="w-full h-[380px] sm:h-[470px] rounded-2xl overflow-hidden z-10"></div>
+      </div>
+
+      <!-- Memory Strip Below Map -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="pinnedMomentsHeading" class="font-serif text-lg sm:text-xl font-bold text-white">Pinned Moments (31)</h3>
+          <span id="repoSyncStatus" class="text-xs text-slate-400">Tap any card to fly to its spot</span>
+        </div>
+        <div id="tangierPinsStrip" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5"></div>
+      </div>
+
+      <!-- Optional Sandbox Local Photo Link Banner -->
+      <div id="mapPhotoHelper" class="mt-6 glass-card rounded-2xl p-4 border border-blue-400/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-300">
+        <p>
+          <strong class="text-blue-200">Automatic GitHub Folder Sync:</strong> When hosted on GitHub Pages, every image in your repository folder is automatically discovered, read for EXIF GPS metadata, and pinned to the map—no captions or manual entries needed.
+        </p>
+        <label class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold cursor-pointer shrink-0 self-start sm:self-center border border-white/15">
+          <span>📂 Load Local Folder</span>
+          <input type="file" accept="image/*" multiple class="hidden" onchange="handleExifPhotoUpload(event)" />
+        </label>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         VIEW 3: UNLOCKED FINAL GIFT — THE FINAL KEEPSAKE LETTER
+         =================================================================== -->
+    <section id="letterView" class="view-section">
+      <div class="max-w-3xl mx-auto">
+        <div class="text-center mb-8 sm:mb-10">
+          <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-gradient-to-r from-rose-500/20 via-purple-500/20 to-blue-500/20 text-rose-200 border border-rose-400/30 mb-3">
+            Final Gift • Unlocked
+          </span>
+          <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white">To Aya, My Beloved</h2>
+          <p class="text-slate-300 text-xs sm:text-sm mt-2">
+            Saved for the very end, after you opened every other part of this gift.
+          </p>
+        </div>
+
+        <!-- Keepsake Letter Card -->
+        <div class="glass-card rounded-3xl p-7 sm:p-12 border border-rose-400/35 relative overflow-hidden shadow-2xl">
+          <div class="absolute -top-20 -left-20 w-56 h-56 rounded-full bg-rose-600/15 blur-3xl pointer-events-none"></div>
+          <div class="absolute -bottom-20 -right-20 w-56 h-56 rounded-full bg-blue-600/15 blur-3xl pointer-events-none"></div>
+
+          <!-- Wax Seal Header -->
+          <div class="flex items-center justify-between border-b border-white/10 pb-5 mb-7">
+            <div>
+              <p class="font-serif italic text-xl sm:text-2xl text-rose-200">To Aya , My beloved</p>
+              <p class="text-xs text-slate-400 mt-0.5">December 6th • Forever &amp; Always</p>
+            </div>
+            <div class="w-12 h-12 rounded-full bg-gradient-to-br from-rose-600 via-purple-700 to-blue-800 border border-rose-300/40 flex items-center justify-center text-xl shadow-lg shadow-rose-600/30 shrink-0">
+              💌
+            </div>
+          </div>
+
+          <!-- Letter Body -->
+          <div class="space-y-5 text-slate-100 text-sm sm:text-base leading-relaxed font-sans">
+            <p>
+              I’ll always keep learning how to love you and you’ll always keep growing on me to the point where I get excited to do stuff that I never thought I would do. Never in a million years would I have thought of making a website for someone so that it helps with the feeling of being physically apart but here I am , using my nerdiness and love for technology to make something that could hopefully make your day a little better.
+            </p>
+            <p>
+              December 6th at 12:04 AM. I opened that letter of yours and I was met with warmth, love, and compassion. Never have I ever thought that a single day, a birthday that I never get excited for, could turn into such an emotional night for me. The level of emotion that was on some paper that couldve been worthless a month ago has genuinely moved me, shown me that I AM loved, I AM appreciated and most of all, its all by YOU – a person who I want to spend the rest of my life with. Every sentence hit deeper than the one before , every word meant so much more than I couldve ever imagined. Youve made me believe even more in eternal love, the type that exceeds the current reality we live in, the one that connects two souls with each other rather than physical bodies. No amount of words can express the feelings I have for you Aya, but I’ll always try to make them seem explicit no matter what.
+            </p>
+            <p>
+              I admire the fact that you care about the smallest things in life, from the birds flying as a pact during night, to the movement of the clouds when we’re laying next to each other, to the feeling of falling on the grass itself. I admire the fact that you always are willing to communicate no matter what we’re going through. I admire the fact that you have a sense of purpose in life and have it planned out instead of just being there like the rest. I admire those scars of yours no matter where they are. I admire when your lipstick gets stuck on my clothes after a long hug. I admire when you listen to me rant about the most random stuff , or when im opening up about deep stuff. I admire our ability to be serious, nerdy and goofy whenever it is necessary. I admire when we can always tolerate eachother no matter the difficulties. I admire how we always push eachother to be better and how we always support eachother through thick and thin. I admire that I can write all of this without feelings bored and having SO MUCH MORE to say.
+            </p>
+            <p>
+              You make me feel as if I am the most important person in the world and that’s something that no one has ever been able to achieve no matter WHAT. You make me feel ecstatic and happy with the slightest effort. You make me feel vulnerable and safe enough to talk to you about anything in life. You make me feel understood in a world where no one ever gives a fuck. You make me feel worth all the hustle. Heck, you make me cry of happiness when all ive ever cried for has been negative. You make me love myself and who I am, hence why I will always love YOU Aya as you have made an immense impact on my day to day life.
+            </p>
+            <p>
+              I look forward to share my life, my soul, MYSELF with you through this journey of life and Inshallah in the hereafter as well. I look forward to build a new life with you , one where ill be giving more than I could because you deserve nothing less than that. I look forward to explore the world and ourselves with you. And to top it all off , I look forward to die with you by my side.
+            </p>
+          </div>
+
+          <!-- Signature -->
+          <div class="mt-9 pt-6 border-t border-white/10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p class="text-slate-300 text-sm">Forever yours,</p>
+              <p class="font-handwriting text-3xl sm:text-4xl text-rose-300 mt-1">Siraje.</p>
+            </div>
+            <button type="button" onclick="launchConfetti()"
+              class="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-purple-200 border border-white/15 transition-colors self-start sm:self-end">
+              ✨ Celebrate Us
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification when 4th Gift Unlocks -->
+  <div id="unlockToast" class="fixed bottom-6 right-6 z-50 glass-card border border-rose-400/50 rounded-2xl px-5 py-3.5 shadow-2xl flex items-center gap-3 opacity-0 translate-y-4 pointer-events-none transition-all duration-500">
+    <span class="text-2xl">💝</span>
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wider text-rose-300">Final Gift Unlocked!</p>
+      <p class="text-xs text-slate-200">A special letter is now open below.</p>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       JAVASCRIPT: RIBBON PULL, PROGRESS, STAR MAP, MP3 PLAYER & TANGIER MAP
+       ===================================================================== -->
+  <script>
+    /* =========================================================================
+       6. GIFT 3: INTERACTIVE MAP OF TANGIER (AUTO EXIF GPS + GITHUB FOLDER SYNC)
+       ========================================================================= */
+    const TANGIER_MEMORY_PINS = [
+      { id: 'pin-01', fileName: '6a666db2-d3d4-431d-9159-e039e1721572.jpg', lat: 35.7924, lng: -5.8548, place: 'Perdicaris Park / Rmilat Hillside', date: 'Tangier', emoji: '🌿', imageUrl: '6a666db2-d3d4-431d-9159-e039e1721572.jpg' },
+      { id: 'pin-02', fileName: 'a41f8b71-52f9-4bc2-8ae8-20c2b332bb83.jpg', lat: 35.7896, lng: -5.8214, place: 'Marshane Walk', date: 'Tangier', emoji: '🤝', imageUrl: 'a41f8b71-52f9-4bc2-8ae8-20c2b332bb83.jpg' },
+      { id: 'pin-03', fileName: 'ae2701f4-08e8-496f-8772-92bb54869297.jpg', lat: 35.7885, lng: -5.8126, place: 'Kasbah Stone Steps', date: 'Tangier', emoji: '🐶', imageUrl: 'ae2701f4-08e8-496f-8772-92bb54869297.jpg' },
+      { id: 'pin-04', fileName: 'd9edf7b3-3911-4bda-b343-982e34b77db9.jpg', lat: 35.7859, lng: -5.8112, place: 'Old Medina Cobblestones', date: 'Tangier', emoji: '🤝', imageUrl: 'd9edf7b3-3911-4bda-b343-982e34b77db9.jpg' },
+      { id: 'pin-05', fileName: 'd247032f-9a5f-4e1d-99e5-bb6c03a0b9c1.jpg', lat: 35.7848, lng: -5.8105, place: 'Petit Socco', date: 'Tangier', emoji: '🐈', imageUrl: 'd247032f-9a5f-4e1d-99e5-bb6c03a0b9c1.jpg' },
+      { id: 'pin-06', fileName: '560638e0-9c0e-4457-862c-be542a0a4c49.jpg', lat: 35.7932, lng: -5.8265, place: 'Merkala Overlook', date: 'Tangier', emoji: '🌅', imageUrl: '560638e0-9c0e-4457-862c-be542a0a4c49.jpg' },
+      { id: 'pin-07', fileName: '85917261-9519-4c84-a673-5b1e0ab49cda.jpg', lat: 35.7946, lng: -5.8312, place: 'Plage Merkala Horizon', date: 'Tangier', emoji: '🌇', imageUrl: '85917261-9519-4c84-a673-5b1e0ab49cda.jpg' },
+      { id: 'pin-08', fileName: '7132c6eb-6f51-4a7f-9773-a2778e65dfe5.jpg', lat: 35.7867, lng: -5.8134, place: 'Medina Street Art Wall', date: 'Tangier', emoji: '🎨', imageUrl: '7132c6eb-6f51-4a7f-9773-a2778e65dfe5.jpg' },
+      { id: 'pin-09', fileName: '7646ac43-6738-4ac3-838d-e11e215fc04e.jpg', lat: 35.7830, lng: -5.8152, place: 'Tangier Sunlit Stone', date: 'Tangier', emoji: '✨', imageUrl: '7646ac43-6738-4ac3-838d-e11e215fc04e.jpg' },
+      { id: 'pin-10', fileName: '9068e449-3887-496d-a8ae-79c513a70a18.jpg', lat: 35.7918, lng: -5.8235, place: 'Café Hafa Cliffside', date: 'Tangier', emoji: '🕊️', imageUrl: '9068e449-3887-496d-a8ae-79c513a70a18.jpg' },
+      { id: 'pin-11', fileName: '66a0133b-c5fb-4d7a-bab5-9f5f619ad628.jpg', lat: 35.7929, lng: -5.8290, place: 'Corniche Merkala', date: 'Tangier', emoji: '🌊', imageUrl: '66a0133b-c5fb-4d7a-bab5-9f5f619ad628.jpg' },
+      { id: 'pin-12', fileName: 'b8f88194-ef7f-43a4-96af-0fba090ad574.jpg', lat: 35.7805, lng: -5.8128, place: 'Ville Nouvelle Balconies', date: 'Tangier', emoji: '🏛️', imageUrl: 'b8f88194-ef7f-43a4-96af-0fba090ad574.jpg' },
+      { id: 'pin-13', fileName: 'f21f8213-7e24-4f9d-8db5-b4787d8597a2.jpg', lat: 35.7876, lng: -5.8118, place: 'Kasbah Vine Alley', date: 'Tangier', emoji: '🌿', imageUrl: 'f21f8213-7e24-4f9d-8db5-b4787d8597a2.jpg' },
+      { id: 'pin-14', fileName: '8a096697-3246-44e2-9efb-82738e8fac63.jpg', lat: 35.7834, lng: -5.8136, place: 'Mendoubia Gardens', date: 'Tangier', emoji: '🕊️', imageUrl: '8a096697-3246-44e2-9efb-82738e8fac63.jpg' },
+      { id: 'pin-15', fileName: '55d9f996-8c7c-40da-bee9-5eb1da4bc659.jpg', lat: 35.7816, lng: -5.8145, place: 'Rue de la Liberté', date: 'Tangier', emoji: '💜', imageUrl: '55d9f996-8c7c-40da-bee9-5eb1da4bc659.jpg' },
+      { id: 'pin-16', fileName: '20ea172c-9cba-4941-a301-640bfd3eed4e.jpg', lat: 35.7905, lng: -5.8195, place: 'Marshane Rainy Esplanade', date: 'Tangier', emoji: '🌧️', imageUrl: '20ea172c-9cba-4941-a301-640bfd3eed4e.jpg' },
+      { id: 'pin-17', fileName: '70951a4f-7d5f-429b-933a-591470f91fbf.jpg', lat: 35.7938, lng: -5.8512, place: 'Rmilat Pine Canopy', date: 'Tangier', emoji: '🌲', imageUrl: '70951a4f-7d5f-429b-933a-591470f91fbf.jpg' },
+      { id: 'pin-18', fileName: '552003d3-e749-4a3a-952a-f4e2ffc04120.jpg', lat: 35.7785, lng: -5.8095, place: 'Downtown Mural Wall', date: 'Tangier', emoji: '🖌️', imageUrl: '552003d3-e749-4a3a-952a-f4e2ffc04120.jpg' },
+      { id: 'pin-19', fileName: '4361be4b-088b-4b9b-bdf5-2979bad59334.jpg', lat: 35.7892, lng: -5.8180, place: 'Place du Marshane Arches', date: 'Tangier', emoji: '✨', imageUrl: '4361be4b-088b-4b9b-bdf5-2979bad59334.jpg' },
+      { id: 'pin-20', fileName: '6fd93bd2-7504-47ae-841b-9edce5d1eff3.jpg', lat: 35.7810, lng: -5.8045, place: 'Avenue Mohammed VI / Marina View', date: 'Tangier', emoji: '⚓', imageUrl: '6fd93bd2-7504-47ae-841b-9edce5d1eff3.jpg' },
+      { id: 'pin-21', fileName: 'a242a680-0a45-4b6e-8484-fa31b96547bc.jpg', lat: 35.7862, lng: -5.8178, place: 'Hasnouna Hillside Overlook', date: 'Tangier', emoji: '🌃', imageUrl: 'a242a680-0a45-4b6e-8484-fa31b96547bc.jpg' },
+      { id: 'pin-22', fileName: 'a59fe66c-894e-4099-bfb8-9f30e37a5663.jpg', lat: 35.7824, lng: -5.8115, place: 'Boulevard Pasteur Palms', date: 'Tangier', emoji: '🌴', imageUrl: 'a59fe66c-894e-4099-bfb8-9f30e37a5663.jpg' },
+      { id: 'pin-23', fileName: '1d431de9-59c6-40ef-8429-3914581dfff8.jpg', lat: 35.7828, lng: -5.8032, place: 'Corniche Lantern Promenade', date: 'Tangier', emoji: '🏮', imageUrl: '1d431de9-59c6-40ef-8429-3914581dfff8.jpg' },
+      { id: 'pin-24', fileName: '03d87ec4-6848-4aa6-a3ab-62facb444ee6.jpg', lat: 35.7798, lng: -5.8165, place: 'Iberia Evening Street', date: 'Tangier', emoji: '🛣️', imageUrl: '03d87ec4-6848-4aa6-a3ab-62facb444ee6.jpg' },
+      { id: 'pin-25', fileName: '53a55675-ab63-4d50-a10b-b0472b18964b.jpg', lat: 35.7915, lng: -5.8532, place: 'Rmilat Stargazing Pines', date: 'Tangier', emoji: '☁️', imageUrl: '53a55675-ab63-4d50-a10b-b0472b18964b.jpg' },
+      { id: 'pin-26', fileName: '9e296d2c-4f37-49f5-840b-6b2d1a3ed1fc.jpg', lat: 35.7852, lng: -5.8119, place: 'Medina Zellige Courtyard', date: 'Tangier', emoji: '⛲', imageUrl: '9e296d2c-4f37-49f5-840b-6b2d1a3ed1fc.jpg' },
+      { id: 'pin-27', fileName: '6611a479-0503-472b-9966-083ff5e48be7.jpg', lat: 35.7842, lng: -5.8130, place: 'Grand Socco Skyline', date: 'Tangier', emoji: '🕌', imageUrl: '6611a479-0503-472b-9966-083ff5e48be7.jpg' },
+      { id: 'pin-28', fileName: '217ee923-f9a9-455d-9700-95ad31e9c086.jpg', lat: 35.7846, lng: -5.8109, place: 'Petit Socco Bench', date: 'Tangier', emoji: '🐾', imageUrl: '217ee923-f9a9-455d-9700-95ad31e9c086.jpg' },
+      { id: 'pin-29', fileName: '8c318f41-9281-4b77-8bd9-454c1ad6bb71.jpg', lat: 35.7772, lng: -5.8185, place: 'Boulevard de Paris Sunset', date: 'Tangier', emoji: '🌤️', imageUrl: '8c318f41-9281-4b77-8bd9-454c1ad6bb71.jpg' },
+      { id: 'pin-30', fileName: '40d90d75-9c51-4cb5-bfa8-25ed45854d59.jpg', lat: 35.7838, lng: -5.8148, place: 'Tangier Garden Walk', date: 'Tangier', emoji: '🌿', imageUrl: '40d90d75-9c51-4cb5-bfa8-25ed45854d59.jpg' },
+      { id: 'pin-31', fileName: 'ac073502-5491-416f-b54c-553bcde9a852.jpg', lat: 35.7872, lng: -5.8162, place: 'Starlit Blossoms in Tangier', date: 'Tangier', emoji: '🌺', imageUrl: 'ac073502-5491-416f-b54c-553bcde9a852.jpg' }
+    ];
+
+    /* Helper: seamlessly falls back across folders & extensions (.jpg, .jpeg, .JPG, .JPEG, .webp, .png) in case-sensitive GitHub repos */
+    function handlePinImgError(imgEl) {
+      const rawName = imgEl.dataset.fileName || imgEl.getAttribute('src') || '';
+      const cleanName = rawName.split('/').pop();
+      const baseName = cleanName.replace(/\.(jpg|jpeg|png|webp)$/i, '');
+
+      const candidatePaths = [
+        `${baseName}.jpeg`,
+        `${baseName}.JPG`,
+        `${baseName}.JPEG`,
+        `${baseName}.webp`,
+        `${baseName}.png`,
+        `images/${baseName}.jpg`,
+        `images/${baseName}.jpeg`,
+        `photos/${baseName}.jpg`,
+        `photos/${baseName}.jpeg`,
+        `img/${baseName}.jpg`,
+        `assets/${baseName}.jpg`
+      ];
+
+      const attempt = parseInt(imgEl.dataset.retryAttempt || '0', 10);
+      if (attempt < candidatePaths.length) {
+        imgEl.dataset.retryAttempt = String(attempt + 1);
+        imgEl.src = candidatePaths[attempt];
+        return;
+      }
+
+      imgEl.style.display = 'none';
+      if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'flex';
+    }
+
+    let tangierMap = null;
+    let tangierMarkerLayer = null;
+    let githubRepoSynced = false;
+    const tangierMarkersById = {};
+    const pinArtworkGradients = [
+      'from-rose-600 via-purple-700 to-indigo-900',
+      'from-amber-600 via-rose-700 to-purple-950',
+      'from-blue-600 via-indigo-700 to-purple-950',
+      'from-purple-600 via-rose-700 to-slate-900',
+      'from-emerald-600 via-teal-800 to-indigo-950',
+    ];
+
+    function formatExifDate(dateVal) {
+      if (!dateVal) return 'Tangier';
+      try {
+        const d = dateVal instanceof Date ? dateVal : new Date(dateVal);
+        if (!isNaN(d.getTime())) {
+          return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+      } catch (e) {}
+      return 'Tangier';
+    }
+
+    async function extractPhotoMetadata(source) {
+      let gps = null;
+      let dateStr = null;
+      try {
+        if (window.exifr) {
+          if (window.exifr.gps) {
+            gps = await window.exifr.gps(source);
+          }
+          if (window.exifr.parse) {
+            const meta = await window.exifr.parse(source, ['DateTimeOriginal', 'CreateDate']);
+            if (meta) {
+              dateStr = formatExifDate(meta.DateTimeOriginal || meta.CreateDate);
+            }
+          }
+        }
+      } catch (err) {
+        gps = null;
+      }
+      return { gps, dateStr };
+    }
+
+    /* Automatically discovers every image file in the GitHub Pages repository folder and reads its EXIF GPS metadata */
+    async function autoDiscoverGitHubRepoPhotos() {
+      if (githubRepoSynced) return;
+      githubRepoSynced = true;
+
+      const host = window.location.hostname || '';
+      const pathParts = (window.location.pathname || '').split('/').filter(Boolean);
+      let owner = '';
+      let repo = '';
+
+      if (host.endsWith('.github.io')) {
+        owner = host.replace('.github.io', '');
+        repo = pathParts.length > 0 ? pathParts[0] : `${owner}.github.io`;
+      } else {
+        return;
+      }
+
+      const statusEl = document.getElementById('repoSyncStatus');
+      if (statusEl) statusEl.textContent = 'Scanning GitHub folder for photos & EXIF GPS...';
+
+      const foldersToCheck = ['', 'images', 'photos', 'img', 'assets'];
+      const imageRegex = /\.(jpe?g|png|webp|heic)$/i;
+      let discoveredCount = 0;
+
+      for (const folder of foldersToCheck) {
+        try {
+          const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${folder}`;
+          const res = await fetch(apiUrl);
+          if (!res.ok) continue;
+          const items = await res.json();
+          if (!Array.isArray(items)) continue;
+
+          for (const item of items) {
+            if (item.type !== 'file' || !imageRegex.test(item.name)) continue;
+
+            const relPath = folder ? `${folder}/${item.name}` : item.name;
+            const baseId = item.name.replace(/\.[^/.]+$/, '').toLowerCase();
+            const { gps, dateStr } = await extractPhotoMetadata(relPath);
+
+            const hasValidGps = gps && isFinite(gps.latitude) && isFinite(gps.longitude);
+            const matched = TANGIER_MEMORY_PINS.find(
+              (p) => p.fileName.toLowerCase() === item.name.toLowerCase() || p.fileName.replace(/\.[^/.]+$/, '').toLowerCase() === baseId
+            );
+
+            if (matched) {
+              matched.fileName = item.name;
+              matched.imageUrl = relPath;
+              if (hasValidGps) {
+                matched.lat = gps.latitude;
+                matched.lng = gps.longitude;
+              }
+              if (dateStr) matched.date = dateStr;
+            } else {
+              TANGIER_MEMORY_PINS.push({
+                id: `gh-${item.sha ? item.sha.slice(0, 8) : Date.now()}-${discoveredCount}`,
+                fileName: item.name,
+                lat: hasValidGps ? gps.latitude : 35.7855 + (Math.random() - 0.5) * 0.014,
+                lng: hasValidGps ? gps.longitude : -5.8185 + (Math.random() - 0.5) * 0.014,
+                place: dateStr || 'Tangier Memory',
+                date: dateStr || 'Tangier',
+                emoji: '📸',
+                imageUrl: relPath,
+              });
+            }
+            discoveredCount++;
+          }
+        } catch (err) {
+          // Ignore missing optional subfolders
+        }
+      }
+
+      if (discoveredCount > 0) {
+        renderTangierMarkers();
+        fitAllTangierPins();
+        if (statusEl) statusEl.textContent = `Synced ${TANGIER_MEMORY_PINS.length} photos from GitHub folder`;
+      } else if (statusEl) {
+        statusEl.textContent = 'Tap any card to fly to its spot';
+      }
+    }
+
+    function getPinArtworkHtml(pin, index, large = false) {
+      const grad = pinArtworkGradients[index % pinArtworkGradients.length];
+      if (large) {
+        return `
+          <div class="pin-fallback w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br ${grad} relative overflow-hidden">
+            <div class="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 blur-xl"></div>
+            <span class="text-4xl mb-1.5 drop-shadow">${pin.emoji}</span>
+            <span class="text-[11px] font-semibold text-white/95 line-clamp-1">${pin.place}</span>
+            <span class="text-[9px] text-white/70 mt-0.5">${pin.lat.toFixed(4)}° N, ${Math.abs(pin.lng).toFixed(4)}° W</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="pin-fallback w-full h-full rounded-[10px] bg-gradient-to-br ${grad} flex items-center justify-center text-lg">
+          ${pin.emoji}
+        </div>
+      `;
+    }
+
+    function createCustomPinIcon(pin, index) {
+      return L.divIcon({
+        className: 'custom-apple-pin-wrapper',
+        html: `
+          <div class="apple-photo-pin">
+            <img src="${pin.imageUrl}" data-file-name="${pin.fileName}" alt="${pin.place}"
+              class="w-full h-full object-cover rounded-[10px]"
+              onload="this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none';"
+              onerror="handlePinImgError(this)" />
+            ${getPinArtworkHtml(pin, index, false)}
+            <span class="absolute -top-2 -right-2 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold shadow border border-white">
+              #${index + 1}
+            </span>
+          </div>
+        `,
+        iconSize: [54, 60],
+        iconAnchor: [27, 58],
+        popupAnchor: [0, -54],
+      });
+    }
+
+    function buildPinPopupHtml(pin, idx) {
+      return `
+        <div class="w-56 sm:w-64 p-1">
+          <div class="w-full h-48 rounded-xl overflow-hidden bg-slate-900 mb-2.5 border border-white/15 relative">
+            <img src="${pin.imageUrl}" data-file-name="${pin.fileName}" alt="${pin.place}" class="w-full h-full object-cover"
+              onload="this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none';"
+              onerror="handlePinImgError(this)" />
+            ${getPinArtworkHtml(pin, idx, true)}
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-300">Memory #${idx + 1}</span>
+            <span class="text-[10px] text-slate-400">${pin.date || 'Tangier'}</span>
+          </div>
+          <h4 class="font-serif text-base font-bold text-white leading-snug mt-0.5">${pin.place}</h4>
+          <p class="text-[10px] text-purple-300/80 mt-1.5 font-mono">${pin.lat.toFixed(4)}° N, ${Math.abs(pin.lng).toFixed(4)}° W</p>
+        </div>
+      `;
+    }
+
+    function initTangierMap() {
+      const container = document.getElementById('tangierMapContainer');
+      if (!container || typeof L === 'undefined') return;
+
+      if (!tangierMap) {
+        tangierMap = L.map('tangierMapContainer', {
+          center: [35.7855, -5.8215],
+          zoom: 14,
+          zoomControl: true,
+        });
+
+        const tileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 16,
+          attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+          className: 'tangier-map-tiles',
+        });
+
+        let tileErrorShown = false;
+        tileLayer.on('tileerror', () => {
+          if (!tileErrorShown) {
+            tileErrorShown = true;
+            const errBanner = document.getElementById('mapTileErrorBanner');
+            if (errBanner) errBanner.classList.remove('hidden');
+          }
+        });
+
+        tileLayer.addTo(tangierMap);
+
+        tangierMarkerLayer = L.layerGroup().addTo(tangierMap);
+        autoDiscoverGitHubRepoPhotos();
+      } else {
+        tangierMap.invalidateSize();
+      }
+
+      renderTangierMarkers();
+    }
+
+    function renderTangierMarkers() {
+      if (!tangierMarkerLayer) return;
+      tangierMarkerLayer.clearLayers();
+
+      TANGIER_MEMORY_PINS.forEach((pin, idx) => {
+        const marker = L.marker([pin.lat, pin.lng], {
+          icon: createCustomPinIcon(pin, idx),
+        });
+
+        // Build popup dynamically on open so newly synced blob URLs always display immediately
+        marker.bindPopup(() => buildPinPopupHtml(pin, idx), { maxWidth: 280 });
+        marker.addTo(tangierMarkerLayer);
+        tangierMarkersById[pin.id] = marker;
+      });
+
+      renderTangierStrip();
+    }
+
+    function renderTangierStrip() {
+      const strip = document.getElementById('tangierPinsStrip');
+      const heading = document.getElementById('pinnedMomentsHeading');
+      if (heading) heading.textContent = `Pinned Moments (${TANGIER_MEMORY_PINS.length})`;
+      if (!strip) return;
+      strip.innerHTML = TANGIER_MEMORY_PINS.map((pin, idx) => {
+        const grad = pinArtworkGradients[idx % pinArtworkGradients.length];
+        return `
+          <button type="button" onclick="focusTangierPin('${pin.id}')"
+            class="glass-card rounded-2xl p-2 text-left group hover:-translate-y-1 transition-all border border-white/10 hover:border-rose-400/50">
+            <div class="w-full h-24 rounded-xl overflow-hidden bg-slate-900 relative mb-2">
+              <img src="${pin.imageUrl}" data-file-name="${pin.fileName}" alt="${pin.place}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                onload="this.style.display='block'; if(this.nextElementSibling) this.nextElementSibling.style.display='none';"
+                onerror="handlePinImgError(this)" />
+              <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br ${grad} p-2 text-center">
+                <span class="text-2xl">${pin.emoji}</span>
+                <span class="text-[9px] text-white/80 mt-0.5 line-clamp-1">${pin.place}</span>
+              </div>
+              <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/70 text-[10px] font-bold text-rose-200 z-10">
+                #${idx + 1}
+              </span>
+            </div>
+            <p class="text-xs font-semibold text-white truncate">${pin.place}</p>
+            <p class="text-[10px] text-slate-400 truncate font-mono">${pin.lat.toFixed(4)}° N, ${Math.abs(pin.lng).toFixed(4)}° W</p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function focusTangierPin(pinId) {
+      const pin = TANGIER_MEMORY_PINS.find((p) => p.id === pinId);
+      const marker = tangierMarkersById[pinId];
+      if (!pin || !tangierMap) return;
+      tangierMap.flyTo([pin.lat, pin.lng], 16, { duration: 1.1 });
+      if (marker) {
+        setTimeout(() => marker.openPopup(), 650);
+      }
+      document.getElementById('tangierMapContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function fitAllTangierPins() {
+      if (!tangierMap || TANGIER_MEMORY_PINS.length === 0) return;
+      const bounds = L.latLngBounds(TANGIER_MEMORY_PINS.map((p) => [p.lat, p.lng]));
+      tangierMap.fitBounds(bounds, { padding: [45, 45] });
+    }
+
+    async function handleExifPhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const objectUrl = URL.createObjectURL(file);
+        const { gps, dateStr } = await extractPhotoMetadata(file);
+        const hasValidGps = gps && isFinite(gps.latitude) && isFinite(gps.longitude);
+
+        // Match existing pin by filename (exact or base ID) if present
+        const baseId = file.name.replace(/\.[^/.]+$/, '');
+        const matched = TANGIER_MEMORY_PINS.find(
+          (p) => p.fileName === file.name || p.fileName.includes(baseId) || baseId.includes(p.fileName.replace(/\.[^/.]+$/, ''))
+        );
+        if (matched) {
+          matched.imageUrl = objectUrl;
+          if (hasValidGps) {
+            matched.lat = gps.latitude;
+            matched.lng = gps.longitude;
+          }
+          if (dateStr) matched.date = dateStr;
+        } else {
+          TANGIER_MEMORY_PINS.push({
+            id: `pin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            fileName: file.name,
+            lat: hasValidGps ? gps.latitude : 35.7855 + (Math.random() - 0.5) * 0.012,
+            lng: hasValidGps ? gps.longitude : -5.8185 + (Math.random() - 0.5) * 0.012,
+            place: dateStr || 'Tangier Memory',
+            date: dateStr || 'Tangier',
+            emoji: '📸',
+            imageUrl: objectUrl,
+          });
+        }
+      }
+
+      renderTangierMarkers();
+      fitAllTangierPins();
+    }
+
+    /* =========================================================================
+       7. INITIALIZATION ON WINDOW LOAD
+       ========================================================================= */
+    const TRACKED_GIFTS = ['skyView', 'mapView'];
+    const visitedGifts = new Set();
+    let finalGiftUnlocked = false;
+
+    function updateProgressUI() {
+      const count = visitedGifts.size;
+      const total = TRACKED_GIFTS.length;
+      const pct = Math.round((count / total) * 100);
+
+      const label = document.getElementById('progressLabel');
+      const hint = document.getElementById('progressHint');
+      const bar = document.getElementById('hubProgressBar');
+
+      if (label) label.innerHTML = `Gifts Explored: <strong class="text-white">${count} / ${total}</strong>`;
+      if (bar) bar.style.width = `${pct}%`;
+
+      TRACKED_GIFTS.forEach((giftId, index) => {
+        const badge = document.getElementById(`badge-${giftId}`);
+        if (badge) {
+          if (visitedGifts.has(giftId)) {
+            badge.textContent = '✓ Opened';
+            badge.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35';
+          } else {
+            badge.textContent = `Gift 0${index + 1}`;
+          }
+        }
+      });
+
+      const secretCard = document.getElementById('secretGiftCard');
+      const secretIcon = document.getElementById('secretIcon');
+      const secretBadge = document.getElementById('secretBadge');
+      const secretTitle = document.getElementById('secretTitle');
+      const secretDesc = document.getElementById('secretDesc');
+      const secretAction = document.getElementById('secretAction');
+
+      if (count >= total) {
+        if (!finalGiftUnlocked) {
+          finalGiftUnlocked = true;
+          launchConfetti();
+          const toast = document.getElementById('unlockToast');
+          if (toast) {
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            setTimeout(() => toast.classList.add('opacity-0', 'translate-y-4'), 4500);
+          }
+        }
+        if (hint) {
+          hint.textContent = 'Both gifts explored — Final letter unlocked!';
+          hint.classList.remove('text-rose-300');
+        }
+        if (secretCard) {
+          secretCard.classList.remove('opacity-75', 'border-white/15');
+          secretCard.classList.add('border-rose-400/60', 'hover:-translate-y-1', 'shadow-[0_15px_45px_rgba(225,29,72,0.28)]');
+        }
+        if (secretIcon) {
+          secretIcon.textContent = '💌';
+          secretIcon.className = 'w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-600 via-purple-600 to-blue-600 flex items-center justify-center text-2xl shrink-0 shadow-lg';
+        }
+        if (secretBadge) {
+          secretBadge.textContent = 'Unlocked • Final Gift';
+          secretBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-rose-500/25 text-rose-200 border border-rose-400/40';
+        }
+        if (secretTitle) secretTitle.className = 'font-serif text-xl sm:text-2xl font-bold text-white mt-1';
+        if (secretDesc) secretDesc.textContent = 'Tap to read the final letter written for you, Aya.';
+        if (secretAction) {
+          secretAction.textContent = 'Read Letter →';
+          secretAction.className = 'px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 via-purple-600 to-blue-600 text-xs font-semibold text-white self-start sm:self-center shrink-0 shadow-md';
+        }
+      } else {
+        if (secretAction) secretAction.textContent = `${count} / ${total} Opened`;
+      }
+    }
+
+    function handleSecretCardClick() {
+      if (visitedGifts.size >= TRACKED_GIFTS.length) {
+        navigateTo('letterView');
+      } else {
+        const remaining = TRACKED_GIFTS.length - visitedGifts.size;
+        const hint = document.getElementById('progressHint');
+        if (hint) {
+          hint.textContent = `Open ${remaining === 2 ? 'both gifts' : '1 more gift'} above to unlock!`;
+          hint.classList.add('text-rose-300');
+        }
+      }
+    }
+
+    function navigateTo(viewId) {
+      if (viewId !== 'skyView') {
+        pauseAudioPlayback();
+      }
+      document.querySelectorAll('.view-section').forEach((sec) => sec.classList.remove('active'));
+      const target = document.getElementById(viewId);
+      if (target) target.classList.add('active');
+
+      const backBtn = document.getElementById('backToHubBtn');
+      if (backBtn) {
+        if (viewId === 'hubView') backBtn.classList.add('hidden');
+        else backBtn.classList.remove('hidden');
+      }
+
+      if (TRACKED_GIFTS.includes(viewId)) {
+        visitedGifts.add(viewId);
+      }
+      updateProgressUI();
+
+      if (viewId === 'skyView') {
+        resizeStarMapCanvas();
+      } else if (viewId === 'mapView') {
+        setTimeout(initTangierMap, 80);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* =========================================================================
+       3. GIFT 1A: TANGIER NIGHT SKY CANVAS (SEPT 26, 2026)
+       ========================================================================= */
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const confettiCtx = confettiCanvas ? confettiCanvas.getContext('2d') : null;
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function resizeConfettiCanvas() {
+      if (!confettiCanvas) return;
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfettiCanvas);
+    resizeConfettiCanvas();
+
+    function launchConfetti() {
+      if (!confettiCanvas || !confettiCtx) return;
+      const palette = ['#e11d48', '#fb7185', '#9333ea', '#c084fc', '#2563eb', '#60a5fa'];
+      for (let i = 0; i < 95; i++) {
+        confettiParticles.push({
+          x: confettiCanvas.width * (0.25 + Math.random() * 0.5),
+          y: confettiCanvas.height * 0.45,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -Math.random() * 14 - 4,
+          size: Math.random() * 7 + 4,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rotation: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          life: 1,
+        });
+      }
+      if (!confettiAnimId) animateConfetti();
+    }
+
+    function animateConfetti() {
+      if (!confettiCtx) return;
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiParticles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.35;
+        p.rotation += p.vRot;
+        p.life -= 0.012;
+
+        confettiCtx.save();
+        confettiCtx.globalAlpha = Math.max(0, p.life);
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate((p.rotation * Math.PI) / 180);
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        confettiCtx.restore();
+      });
+      confettiParticles = confettiParticles.filter((p) => p.life > 0);
+      if (confettiParticles.length > 0) {
+        confettiAnimId = requestAnimationFrame(animateConfetti);
+      } else {
+        confettiAnimId = null;
+      }
+    }
+
+    /* =========================================================================
+       1. PULL-THE-RIBBON GIFT UNWRAPPING INTERACTION
+       ========================================================================= */
+    const giftOverlay = document.getElementById('giftOverlay');
+    const pullHandle = document.getElementById('pullHandle');
+    const pullCord = document.getElementById('pullCord');
+    const pullProgressFill = document.getElementById('pullProgressFill');
+    const bowKnot = document.getElementById('bowKnot');
+    const ribbonBands = document.getElementById('ribbonBands');
+    const giftCenterContent = document.getElementById('giftCenterContent');
+
+    let isPulling = false;
+    let pullStartY = 0;
+    let currentPullDelta = 0;
+    let isGiftOpened = false;
+    const PULL_THRESHOLD = 110;
+
+    function completeGiftUnwrap() {
+      if (isGiftOpened) return;
+      isGiftOpened = true;
+      if (pullProgressFill) pullProgressFill.style.width = '100%';
+      if (bowKnot) bowKnot.style.transform = 'scale(1.3) rotate(15deg)';
+      if (ribbonBands) ribbonBands.style.opacity = '0';
+      if (giftCenterContent) {
+        giftCenterContent.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
+        giftCenterContent.style.opacity = '0';
+        giftCenterContent.style.transform = 'scale(0.92)';
+      }
+      giftOverlay.classList.add('unwrapping');
+      launchConfetti();
+      setTimeout(() => {
+        giftOverlay.classList.add('opened');
+      }, 750);
+    }
+
+    function rewrapGift() {
+      isGiftOpened = false;
+      currentPullDelta = 0;
+      if (pullCord) pullCord.style.height = '64px';
+      if (pullHandle) pullHandle.style.transform = 'translateY(0px)';
+      if (pullProgressFill) pullProgressFill.style.width = '0%';
+      if (bowKnot) bowKnot.style.transform = 'scale(1) rotate(0deg)';
+      if (ribbonBands) ribbonBands.style.opacity = '1';
+      if (giftCenterContent) {
+        giftCenterContent.style.opacity = '1';
+        giftCenterContent.style.transform = 'scale(1)';
+      }
+      giftOverlay.classList.remove('opened', 'unwrapping');
+      navigateTo('hubView');
+    }
+
+    function startPull(clientY) {
+      if (isGiftOpened) return;
+      isPulling = true;
+      pullStartY = clientY;
+      currentPullDelta = 0;
+    }
+
+    function movePull(clientY) {
+      if (!isPulling || isGiftOpened) return;
+      const dy = Math.max(0, Math.min(150, clientY - pullStartY));
+      currentPullDelta = dy;
+      const pct = Math.min(100, Math.round((dy / PULL_THRESHOLD) * 100));
+      if (pullCord) pullCord.style.height = `${64 + dy * 0.55}px`;
+      if (pullHandle) pullHandle.style.transform = `translateY(${dy * 0.35}px) scale(1.06)`;
+      if (pullProgressFill) pullProgressFill.style.width = `${pct}%`;
+      if (bowKnot) bowKnot.style.transform = `scale(${1 + pct * 0.002}) rotate(${(dy % 16) - 8}deg)`;
+
+      if (dy >= PULL_THRESHOLD) {
+        isPulling = false;
+        completeGiftUnwrap();
+      }
+    }
+
+    function endPull() {
+      if (!isPulling) return;
+      isPulling = false;
+      // If user tapped or pulled slightly, unwrap smoothly so it never feels stuck
+      if (currentPullDelta < 12) {
+        completeGiftUnwrap();
+        return;
+      }
+      if (!isGiftOpened) {
+        if (pullCord) pullCord.style.height = '64px';
+        if (pullHandle) pullHandle.style.transform = 'translateY(0px)';
+        if (pullProgressFill) pullProgressFill.style.width = '0%';
+        if (bowKnot) bowKnot.style.transform = 'scale(1) rotate(0deg)';
+      }
+    }
+
+    if (pullHandle) {
+      pullHandle.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        startPull(e.clientY);
+      });
+      pullHandle.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) startPull(e.touches[0].clientY);
+      }, { passive: true });
+    }
+    window.addEventListener('mousemove', (e) => movePull(e.clientY));
+    window.addEventListener('mouseup', endPull);
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) movePull(e.touches[0].clientY);
+    }, { passive: true });
+    window.addEventListener('touchend', endPull);
+
+    /* =========================================================================
+       3. GIFT 1A: TANGIER NIGHT SKY CANVAS (SEPT 26, 2026)
+       ========================================================================= */
+    const starCanvas = document.getElementById('starMapCanvas');
+    const starCtx = starCanvas ? starCanvas.getContext('2d') : null;
+    let bgStars = [];
+    let pointerPos = { x: -999, y: -999 };
+    let hoveredConstellation = null;
+
+    const TANGIER_CONSTELLATIONS = [
+      {
+        name: 'Cygnus (The Swan)',
+        stars: [
+          { name: 'Deneb', x: 0.24, y: 0.22 },
+          { name: 'Sadr', x: 0.30, y: 0.33 },
+          { name: 'Albireo', x: 0.38, y: 0.48 },
+          { name: 'Gienah', x: 0.20, y: 0.38 },
+          { name: 'Fawaris', x: 0.40, y: 0.28 },
+        ],
+        lines: [[0, 1], [1, 2], [3, 1], [1, 4]],
+      },
+      {
+        name: 'Lyra (Vega)',
+        stars: [
+          { name: 'Vega', x: 0.52, y: 0.24 },
+          { name: 'Sheliak', x: 0.56, y: 0.34 },
+          { name: 'Sulafat', x: 0.50, y: 0.36 },
+        ],
+        lines: [[0, 1], [1, 2], [2, 0]],
+      },
+      {
+        name: 'Aquila (Altair)',
+        stars: [
+          { name: 'Tarazed', x: 0.47, y: 0.54 },
+          { name: 'Altair', x: 0.51, y: 0.58 },
+          { name: 'Alshain', x: 0.55, y: 0.62 },
+        ],
+        lines: [[0, 1], [1, 2]],
+      },
+      {
+        name: 'Cassiopeia',
+        stars: [
+          { name: 'Caph', x: 0.14, y: 0.62 },
+          { name: 'Schedar', x: 0.19, y: 0.68 },
+          { name: 'Gamma Cas', x: 0.25, y: 0.63 },
+          { name: 'Ruchbah', x: 0.30, y: 0.69 },
+          { name: 'Segin', x: 0.36, y: 0.62 },
+        ],
+        lines: [[0, 1], [1, 2], [2, 3], [3, 4]],
+      },
+      {
+        name: 'Pegasus',
+        stars: [
+          { name: 'Markab', x: 0.68, y: 0.46 },
+          { name: 'Scheat', x: 0.69, y: 0.31 },
+          { name: 'Alpheratz', x: 0.83, y: 0.32 },
+          { name: 'Algenib', x: 0.82, y: 0.47 },
+        ],
+        lines: [[0, 1], [1, 2], [2, 3], [3, 0]],
+      },
+    ];
+
+    function initBgStars() {
+      bgStars = Array.from({ length: 130 }, () => ({
+        x: Math.random(),
+        y: Math.random() * 0.86,
+        r: Math.random() * 1.6 + 0.4,
+        phase: Math.random() * Math.PI * 2,
+        tint: ['#ffffff', '#fda4af', '#d8b4fe', '#93c5fd'][Math.floor(Math.random() * 4)],
+      }));
+    }
+
+    function resizeStarMapCanvas() {
+      if (!starCanvas) return;
+      const rect = starCanvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      starCanvas.width = rect.width * window.devicePixelRatio;
+      starCanvas.height = rect.height * window.devicePixelRatio;
+    }
+
+    function drawStarMap(timeMs) {
+      if (!starCtx || !starCanvas) return;
+      const w = starCanvas.width;
+      const h = starCanvas.height;
+      if (w === 0 || h === 0) {
+        requestAnimationFrame(drawStarMap);
+        return;
+      }
+
+      const t = timeMs * 0.002;
+      const dpr = window.devicePixelRatio || 1;
+
+      // Sky Gradient
+      const skyGrad = starCtx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, '#060312');
+      skyGrad.addColorStop(0.55, '#13092b');
+      skyGrad.addColorStop(0.85, '#1e103d');
+      skyGrad.addColorStop(1, '#2b1238');
+      starCtx.fillStyle = skyGrad;
+      starCtx.fillRect(0, 0, w, h);
+
+      // Background Twinkling Stars
+      bgStars.forEach((s) => {
+        const alpha = 0.35 + 0.55 * Math.sin(t + s.phase);
+        starCtx.globalAlpha = alpha;
+        starCtx.fillStyle = s.tint;
+        starCtx.beginPath();
+        starCtx.arc(s.x * w, s.y * h, s.r * dpr, 0, Math.PI * 2);
+        starCtx.fill();
+      });
+      starCtx.globalAlpha = 1;
+
+      // Full Harvest Moon (Sept 26, 2026)
+      const moonX = w * 0.80;
+      const moonY = h * 0.18;
+      const moonR = 18 * dpr;
+      const moonHalo = starCtx.createRadialGradient(moonX, moonY, moonR * 0.5, moonX, moonY, moonR * 3.8);
+      moonHalo.addColorStop(0, 'rgba(254, 243, 199, 0.55)');
+      moonHalo.addColorStop(0.5, 'rgba(192, 132, 252, 0.18)');
+      moonHalo.addColorStop(1, 'rgba(192, 132, 252, 0)');
+      starCtx.fillStyle = moonHalo;
+      starCtx.beginPath();
+      starCtx.arc(moonX, moonY, moonR * 3.8, 0, Math.PI * 2);
+      starCtx.fill();
+
+      starCtx.fillStyle = '#fef9c3';
+      starCtx.beginPath();
+      starCtx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+      starCtx.fill();
+
+      // Detect Hover near Constellations
+      let activeConst = null;
+      TANGIER_CONSTELLATIONS.forEach((c) => {
+        c.stars.forEach((st) => {
+          const dx = st.x * w - pointerPos.x * dpr;
+          const dy = st.y * h - pointerPos.y * dpr;
+          if (Math.hypot(dx, dy) < 55 * dpr) activeConst = c;
+        });
+      });
+
+      const badge = document.getElementById('constellationBadge');
+      if (badge && activeConst !== hoveredConstellation) {
+        hoveredConstellation = activeConst;
+        badge.textContent = activeConst
+          ? `✨ ${activeConst.name}`
+          : '🌕 Full Harvest Moon (99.6%)';
+      }
+
+      // Draw Constellations
+      TANGIER_CONSTELLATIONS.forEach((c) => {
+        const isHighlighted = activeConst === c;
+        starCtx.strokeStyle = isHighlighted ? 'rgba(251, 113, 133, 0.85)' : 'rgba(168, 85, 247, 0.32)';
+        starCtx.lineWidth = (isHighlighted ? 2 : 1.1) * dpr;
+
+        c.lines.forEach(([i, j]) => {
+          const a = c.stars[i];
+          const b = c.stars[j];
+          starCtx.beginPath();
+          starCtx.moveTo(a.x * w, a.y * h);
+          starCtx.lineTo(b.x * w, b.y * h);
+          starCtx.stroke();
+        });
+
+        c.stars.forEach((st) => {
+          const sx = st.x * w;
+          const sy = st.y * h;
+          starCtx.fillStyle = isHighlighted ? '#fda4af' : '#e9d5ff';
+          starCtx.beginPath();
+          starCtx.arc(sx, sy, (isHighlighted ? 3.6 : 2.4) * dpr, 0, Math.PI * 2);
+          starCtx.fill();
+
+          if (isHighlighted) {
+            starCtx.font = `${10 * dpr}px Inter, sans-serif`;
+            starCtx.fillStyle = '#fce7f3';
+            starCtx.fillText(st.name, sx + 6 * dpr, sy - 4 * dpr);
+          }
+        });
+      });
+
+      // Strait of Gibraltar & Tangier Silhouette Horizon
+      const horizonY = h * 0.86;
+      starCtx.fillStyle = '#070410';
+      starCtx.beginPath();
+      starCtx.moveTo(0, h);
+      starCtx.lineTo(0, horizonY);
+      starCtx.quadraticCurveTo(w * 0.25, horizonY - 14 * dpr, w * 0.5, horizonY + 4 * dpr);
+      starCtx.quadraticCurveTo(w * 0.78, horizonY + 12 * dpr, w, horizonY - 8 * dpr);
+      starCtx.lineTo(w, h);
+      starCtx.closePath();
+      starCtx.fill();
+
+      starCtx.font = `${10 * dpr}px Inter, sans-serif`;
+      starCtx.fillStyle = 'rgba(216, 180, 254, 0.75)';
+      starCtx.fillText('TANGIER • 35.7595° N, 5.8340° W • SEPT 26', 14 * dpr, h - 12 * dpr);
+
+      requestAnimationFrame(drawStarMap);
+    }
+
+    if (starCanvas) {
+      starCanvas.addEventListener('mousemove', (e) => {
+        const rect = starCanvas.getBoundingClientRect();
+        pointerPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      });
+      starCanvas.addEventListener('mouseleave', () => {
+        pointerPos = { x: -999, y: -999 };
+      });
+      starCanvas.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          const rect = starCanvas.getBoundingClientRect();
+          pointerPos = { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
+        }
+      }, { passive: true });
+    }
+
+    /* =========================================================================
+       5. GIFT 2B: EXCLUSIVE LOCAL MP3 TURNTABLE PLAYER
+       ========================================================================= */
+    const PLAYLIST_TRACKS = [
+      {
+        title: 'Stop Crying Your Heart Out',
+        artist: 'Oasis',
+        duration: '5:03',
+        note: 'The song that started it all',
+        fileName: 'OasiS_-_Stop_Crying_Your_Heart_Out_TheButterflyEffect_(mp3.pm).mp3',
+        startAt: 0,
+        fadeIn: false,
+      },
+      {
+        title: 'Face in the Snow',
+        artist: 'Opeth',
+        duration: '4:01',
+        note: 'Your comfort song',
+        fileName: 'Opeth_-_Face_In_The_Snow_(mp3.pm).mp3',
+        startAt: 0,
+        fadeIn: false,
+      },
+      {
+        title: 'Ode to the Mets',
+        artist: 'The Strokes',
+        duration: '5:51',
+        note: 'So that you can replay your favourite part 5 times',
+        fileName: 'The_Strokes_-_Ode_To_The_Mets_(mp3.pm).mp3',
+        startAt: 234, // 3:54
+        fadeIn: true,
+      },
+      {
+        title: 'Forget Her',
+        artist: 'Jeff Buckley',
+        duration: '5:12',
+        note: 'Cant forget the first song you recommended to me',
+        fileName: 'Jeff_Buckley_-_Forget_Her_(mp3.pm).mp3',
+        startAt: 0,
+        fadeIn: false,
+      },
+    ];
+
+    const manualBlobUrls = {};
+    let currentTrackIndex = 0;
+    let fadeIntervalId = null;
+
+    const audioEl = document.getElementById('directAudioPlayer');
+    const seekBar = document.getElementById('audioSeekBar');
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function setVinylVisualState(playing) {
+      const disc = document.getElementById('vinylDisc');
+      const icon = document.getElementById('playPauseIcon');
+      const label = document.getElementById('playPauseLabel');
+      if (disc) {
+        if (playing) disc.classList.remove('vinyl-paused');
+        else disc.classList.add('vinyl-paused');
+      }
+      if (icon) icon.textContent = playing ? '⏸' : '▶';
+      if (label) label.textContent = playing ? 'Pause' : 'Play Track';
+    }
+
+    function triggerFadeIn() {
+      if (!audioEl) return;
+      if (fadeIntervalId) clearInterval(fadeIntervalId);
+      audioEl.volume = 0.05;
+      const step = 0.95 / 20;
+      fadeIntervalId = setInterval(() => {
+        if (audioEl.volume + step >= 1) {
+          audioEl.volume = 1;
+          clearInterval(fadeIntervalId);
+          fadeIntervalId = null;
+        } else {
+          audioEl.volume += step;
+        }
+      }, 50); // 1 second total
+    }
+
+    function renderPlaylist() {
+      const container = document.getElementById('playlistContainer');
+      if (!container) return;
+      container.innerHTML = PLAYLIST_TRACKS.map((track, idx) => {
+        const active = idx === currentTrackIndex;
+        return `
+          <div onclick="selectTrack(${idx}, true)"
+            class="p-3 rounded-2xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
+              active
+                ? 'bg-gradient-to-r from-rose-600/25 via-purple-600/25 to-blue-600/25 border-rose-400/50'
+                : 'bg-white/5 hover:bg-white/10 border-white/10'
+            }">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold ${active ? 'text-rose-300' : 'text-slate-400'}">0${idx + 1}</span>
+                <p class="text-sm font-semibold text-white truncate">${track.title}</p>
+              </div>
+              <p class="text-[11px] text-purple-200/90 mt-0.5">${track.artist} • <span class="italic text-slate-300">"${track.note}"</span></p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${track.startAt > 0 ? `
+                <button type="button" onclick="event.stopPropagation(); replayFavoritePart(${idx});"
+                  class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-[10px] font-bold text-rose-200 border border-rose-400/40">
+                  ↻ 3:54
+                </button>
+              ` : ''}
+              <span class="text-[11px] text-slate-400">${track.duration}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getTrackSrc(track) {
+      if (manualBlobUrls[track.fileName]) return manualBlobUrls[track.fileName];
+      return encodeURIComponent(track.fileName);
+    }
+
+    function selectTrack(idx, autoPlay = true) {
+      currentTrackIndex = idx;
+      const track = PLAYLIST_TRACKS[idx];
+      document.getElementById('nowPlayingTitle').textContent = track.title;
+      document.getElementById('nowPlayingArtist').textContent = `${track.artist} • ${track.duration}`;
+      document.getElementById('audioDurationTime').textContent = track.duration;
+      renderPlaylist();
+
+      if (!audioEl) return;
+      audioEl.src = getTrackSrc(track);
+      audioEl.load();
+
+      const onMeta = () => {
+        audioEl.removeEventListener('loadedmetadata', onMeta);
+        if (track.startAt > 0 && audioEl.duration > track.startAt) {
+          audioEl.currentTime = track.startAt;
+        }
+        if (autoPlay) {
+          if (track.fadeIn) triggerFadeIn();
+          else audioEl.volume = 1;
+          audioEl.play().then(() => {
+            setVinylVisualState(true);
+            document.getElementById('audioStatusText').textContent = 'Playing';
+          }).catch(() => {
+            setVinylVisualState(false);
+            document.getElementById('mp3LinkHelper').classList.remove('hidden');
+            document.getElementById('audioStatusText').textContent = 'Link MP3s below';
+          });
+        }
+      };
+
+      const onErr = () => {
+        audioEl.removeEventListener('error', onErr);
+        setVinylVisualState(false);
+        document.getElementById('mp3LinkHelper').classList.remove('hidden');
+        document.getElementById('audioStatusText').textContent = 'Link MP3s below';
+      };
+
+      audioEl.addEventListener('loadedmetadata', onMeta);
+      audioEl.addEventListener('error', onErr);
+    }
+
+    function replayFavoritePart(idx) {
+      if (currentTrackIndex !== idx) {
+        selectTrack(idx, true);
+        return;
+      }
+      const track = PLAYLIST_TRACKS[idx];
+      if (audioEl) {
+        audioEl.currentTime = track.startAt || 0;
+        if (track.fadeIn) triggerFadeIn();
+        audioEl.play().then(() => setVinylVisualState(true)).catch(() => {});
+      }
+    }
+
+    function togglePlayPause() {
+      if (!audioEl) return;
+      if (!audioEl.src) {
+        selectTrack(currentTrackIndex, true);
+        return;
+      }
+      if (audioEl.paused) {
+        const track = PLAYLIST_TRACKS[currentTrackIndex];
+        if (track.fadeIn && Math.abs(audioEl.currentTime - track.startAt) < 2) {
+          triggerFadeIn();
+        }
+        audioEl.play().then(() => {
+          setVinylVisualState(true);
+          document.getElementById('audioStatusText').textContent = 'Playing';
+        }).catch(() => {
+          document.getElementById('mp3LinkHelper').classList.remove('hidden');
+          document.getElementById('audioStatusText').textContent = 'Link MP3s below';
+        });
+      } else {
+        pauseAudioPlayback();
+      }
+    }
+
+    function pauseAudioPlayback() {
+      if (audioEl && !audioEl.paused) {
+        audioEl.pause();
+      }
+      setVinylVisualState(false);
+      const status = document.getElementById('audioStatusText');
+      if (status && status.textContent === 'Playing') status.textContent = 'Paused';
+    }
+
+    function prevTrack() {
+      const nextIdx = (currentTrackIndex - 1 + PLAYLIST_TRACKS.length) % PLAYLIST_TRACKS.length;
+      selectTrack(nextIdx, true);
+    }
+
+    function nextTrack() {
+      const nextIdx = (currentTrackIndex + 1) % PLAYLIST_TRACKS.length;
+      selectTrack(nextIdx, true);
+    }
+
+    function handleManualMp3Files(event) {
+      const files = Array.from(event.target.files || []);
+      files.forEach((f) => {
+        const lower = f.name.toLowerCase();
+        if (lower.includes('oasis') || lower.includes('crying')) {
+          manualBlobUrls[PLAYLIST_TRACKS[0].fileName] = URL.createObjectURL(f);
+        } else if (lower.includes('opeth') || lower.includes('snow')) {
+          manualBlobUrls[PLAYLIST_TRACKS[1].fileName] = URL.createObjectURL(f);
+        } else if (lower.includes('strokes') || lower.includes('mets')) {
+          manualBlobUrls[PLAYLIST_TRACKS[2].fileName] = URL.createObjectURL(f);
+        } else if (lower.includes('buckley') || lower.includes('forget')) {
+          manualBlobUrls[PLAYLIST_TRACKS[3].fileName] = URL.createObjectURL(f);
+        }
+      });
+      document.getElementById('mp3LinkHelper').classList.add('hidden');
+      selectTrack(currentTrackIndex, true);
+    }
+
+    if (audioEl) {
+      audioEl.addEventListener('timeupdate', () => {
+        if (!isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+        const pct = (audioEl.currentTime / audioEl.duration) * 100;
+        if (seekBar) seekBar.value = pct;
+        document.getElementById('audioCurrentTime').textContent = formatTime(audioEl.currentTime);
+        document.getElementById('audioDurationTime').textContent = formatTime(audioEl.duration);
+      });
+      audioEl.addEventListener('ended', nextTrack);
+    }
+
+    if (seekBar && audioEl) {
+      seekBar.addEventListener('input', () => {
+        if (isFinite(audioEl.duration) && audioEl.duration > 0) {
+          audioEl.currentTime = (seekBar.value / 100) * audioEl.duration;
+        }
+      });
+    }
+
+    /* =========================================================================
+       6. INITIALIZATION ON WINDOW LOAD
+       ========================================================================= */
+    window.onload = function () {
+      renderPlaylist();
+      selectTrack(0, false);
+      initBgStars();
+      resizeStarMapCanvas();
+      requestAnimationFrame(drawStarMap);
+      updateProgressUI();
+    };
+  </script>
+</body>
+</html>
