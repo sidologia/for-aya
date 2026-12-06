@@ -507,22 +507,26 @@
     <section id="mapView" class="view-section">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
-          <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-blue-500/20 text-blue-200 border border-blue-400/30 mb-2">
-            Gift Two • 31 Memories Across Tangier
+          <span id="mapHeroBadge" class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-blue-500/20 text-blue-200 border border-blue-400/30 mb-2">
+            Gift Two • Auto-Synced From GitHub
           </span>
           <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white">Our Map of Tangier</h2>
           <p class="text-slate-300 text-xs sm:text-sm mt-1">
-            Tap any photo pin on the map (or select a card below) to revisit each moment in Tangier.
+            Every picture uploaded to <code class="text-blue-300">sidologia/for-aya</code> automatically appears here via its EXIF GPS metadata.
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="autoDiscoverGitHubRepoPhotos(true)"
+            class="px-3.5 py-2 rounded-xl bg-blue-600/30 hover:bg-blue-600/45 text-xs font-semibold text-blue-100 border border-blue-400/35">
+            🔄 Sync GitHub Repo
+          </button>
           <button type="button" onclick="fitAllTangierPins()"
             class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white border border-white/15">
             🧭 Fit All Pins
           </button>
           <label class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 via-purple-600 to-blue-600 hover:opacity-95 text-xs font-semibold text-white cursor-pointer shadow-md">
-            <span>📸 Sync Photo GPS / Files</span>
+            <span>📸 Sync Local Files</span>
             <input type="file" id="exifPhotoInput" accept="image/*" multiple class="hidden" onchange="handleExifPhotoUpload(event)" />
           </label>
         </div>
@@ -643,69 +647,188 @@
     /* =========================================================================
        6. GIFT 3: INTERACTIVE MAP OF TANGIER (AUTO EXIF GPS + GITHUB FOLDER SYNC)
        ========================================================================= */
+    const DEFAULT_GITHUB_OWNER = 'sidologia';
+    const DEFAULT_GITHUB_REPO = 'for-aya';
+
     const TANGIER_MEMORY_PINS = [
       { id: 'pin-01', fileName: '6a666db2-d3d4-431d-9159-e039e1721572.jpg', lat: 35.7924, lng: -5.8548, place: 'Perdicaris Park / Rmilat Hillside', date: 'Tangier', emoji: '🌿', imageUrl: '6a666db2-d3d4-431d-9159-e039e1721572.jpg' },
-      { id: 'pin-02', fileName: 'a41f8b71-52f9-4bc2-8ae8-20c2b332bb83.jpg', lat: 35.7896, lng: -5.8214, place: 'Marshane Walk', date: 'Tangier', emoji: '🤝', imageUrl: 'a41f8b71-52f9-4bc2-8ae8-20c2b332bb83.jpg' },
-      { id: 'pin-03', fileName: 'ae2701f4-08e8-496f-8772-92bb54869297.jpg', lat: 35.7885, lng: -5.8126, place: 'Kasbah Stone Steps', date: 'Tangier', emoji: '🐶', imageUrl: 'ae2701f4-08e8-496f-8772-92bb54869297.jpg' },
-      { id: 'pin-04', fileName: 'd9edf7b3-3911-4bda-b343-982e34b77db9.jpg', lat: 35.7859, lng: -5.8112, place: 'Old Medina Cobblestones', date: 'Tangier', emoji: '🤝', imageUrl: 'd9edf7b3-3911-4bda-b343-982e34b77db9.jpg' },
-      { id: 'pin-05', fileName: 'd247032f-9a5f-4e1d-99e5-bb6c03a0b9c1.jpg', lat: 35.7848, lng: -5.8105, place: 'Petit Socco', date: 'Tangier', emoji: '🐈', imageUrl: 'd247032f-9a5f-4e1d-99e5-bb6c03a0b9c1.jpg' },
-      { id: 'pin-06', fileName: '560638e0-9c0e-4457-862c-be542a0a4c49.jpg', lat: 35.7932, lng: -5.8265, place: 'Merkala Overlook', date: 'Tangier', emoji: '🌅', imageUrl: '560638e0-9c0e-4457-862c-be542a0a4c49.jpg' },
-      { id: 'pin-07', fileName: '85917261-9519-4c84-a673-5b1e0ab49cda.jpg', lat: 35.7946, lng: -5.8312, place: 'Plage Merkala Horizon', date: 'Tangier', emoji: '🌇', imageUrl: '85917261-9519-4c84-a673-5b1e0ab49cda.jpg' },
-      { id: 'pin-08', fileName: '7132c6eb-6f51-4a7f-9773-a2778e65dfe5.jpg', lat: 35.7867, lng: -5.8134, place: 'Medina Street Art Wall', date: 'Tangier', emoji: '🎨', imageUrl: '7132c6eb-6f51-4a7f-9773-a2778e65dfe5.jpg' },
-      { id: 'pin-09', fileName: '7646ac43-6738-4ac3-838d-e11e215fc04e.jpg', lat: 35.7830, lng: -5.8152, place: 'Tangier Sunlit Stone', date: 'Tangier', emoji: '✨', imageUrl: '7646ac43-6738-4ac3-838d-e11e215fc04e.jpg' },
-      { id: 'pin-10', fileName: '9068e449-3887-496d-a8ae-79c513a70a18.jpg', lat: 35.7918, lng: -5.8235, place: 'Café Hafa Cliffside', date: 'Tangier', emoji: '🕊️', imageUrl: '9068e449-3887-496d-a8ae-79c513a70a18.jpg' },
-      { id: 'pin-11', fileName: '66a0133b-c5fb-4d7a-bab5-9f5f619ad628.jpg', lat: 35.7929, lng: -5.8290, place: 'Corniche Merkala', date: 'Tangier', emoji: '🌊', imageUrl: '66a0133b-c5fb-4d7a-bab5-9f5f619ad628.jpg' },
-      { id: 'pin-12', fileName: 'b8f88194-ef7f-43a4-96af-0fba090ad574.jpg', lat: 35.7805, lng: -5.8128, place: 'Ville Nouvelle Balconies', date: 'Tangier', emoji: '🏛️', imageUrl: 'b8f88194-ef7f-43a4-96af-0fba090ad574.jpg' },
-      { id: 'pin-13', fileName: 'f21f8213-7e24-4f9d-8db5-b4787d8597a2.jpg', lat: 35.7876, lng: -5.8118, place: 'Kasbah Vine Alley', date: 'Tangier', emoji: '🌿', imageUrl: 'f21f8213-7e24-4f9d-8db5-b4787d8597a2.jpg' },
-      { id: 'pin-14', fileName: '8a096697-3246-44e2-9efb-82738e8fac63.jpg', lat: 35.7834, lng: -5.8136, place: 'Mendoubia Gardens', date: 'Tangier', emoji: '🕊️', imageUrl: '8a096697-3246-44e2-9efb-82738e8fac63.jpg' },
-      { id: 'pin-15', fileName: '55d9f996-8c7c-40da-bee9-5eb1da4bc659.jpg', lat: 35.7816, lng: -5.8145, place: 'Rue de la Liberté', date: 'Tangier', emoji: '💜', imageUrl: '55d9f996-8c7c-40da-bee9-5eb1da4bc659.jpg' },
-      { id: 'pin-16', fileName: '20ea172c-9cba-4941-a301-640bfd3eed4e.jpg', lat: 35.7905, lng: -5.8195, place: 'Marshane Rainy Esplanade', date: 'Tangier', emoji: '🌧️', imageUrl: '20ea172c-9cba-4941-a301-640bfd3eed4e.jpg' },
-      { id: 'pin-17', fileName: '70951a4f-7d5f-429b-933a-591470f91fbf.jpg', lat: 35.7938, lng: -5.8512, place: 'Rmilat Pine Canopy', date: 'Tangier', emoji: '🌲', imageUrl: '70951a4f-7d5f-429b-933a-591470f91fbf.jpg' },
-      { id: 'pin-18', fileName: '552003d3-e749-4a3a-952a-f4e2ffc04120.jpg', lat: 35.7785, lng: -5.8095, place: 'Downtown Mural Wall', date: 'Tangier', emoji: '🖌️', imageUrl: '552003d3-e749-4a3a-952a-f4e2ffc04120.jpg' },
-      { id: 'pin-19', fileName: '4361be4b-088b-4b9b-bdf5-2979bad59334.jpg', lat: 35.7892, lng: -5.8180, place: 'Place du Marshane Arches', date: 'Tangier', emoji: '✨', imageUrl: '4361be4b-088b-4b9b-bdf5-2979bad59334.jpg' },
-      { id: 'pin-20', fileName: '6fd93bd2-7504-47ae-841b-9edce5d1eff3.jpg', lat: 35.7810, lng: -5.8045, place: 'Avenue Mohammed VI / Marina View', date: 'Tangier', emoji: '⚓', imageUrl: '6fd93bd2-7504-47ae-841b-9edce5d1eff3.jpg' },
-      { id: 'pin-21', fileName: 'a242a680-0a45-4b6e-8484-fa31b96547bc.jpg', lat: 35.7862, lng: -5.8178, place: 'Hasnouna Hillside Overlook', date: 'Tangier', emoji: '🌃', imageUrl: 'a242a680-0a45-4b6e-8484-fa31b96547bc.jpg' },
-      { id: 'pin-22', fileName: 'a59fe66c-894e-4099-bfb8-9f30e37a5663.jpg', lat: 35.7824, lng: -5.8115, place: 'Boulevard Pasteur Palms', date: 'Tangier', emoji: '🌴', imageUrl: 'a59fe66c-894e-4099-bfb8-9f30e37a5663.jpg' },
-      { id: 'pin-23', fileName: '1d431de9-59c6-40ef-8429-3914581dfff8.jpg', lat: 35.7828, lng: -5.8032, place: 'Corniche Lantern Promenade', date: 'Tangier', emoji: '🏮', imageUrl: '1d431de9-59c6-40ef-8429-3914581dfff8.jpg' },
-      { id: 'pin-24', fileName: '03d87ec4-6848-4aa6-a3ab-62facb444ee6.jpg', lat: 35.7798, lng: -5.8165, place: 'Iberia Evening Street', date: 'Tangier', emoji: '🛣️', imageUrl: '03d87ec4-6848-4aa6-a3ab-62facb444ee6.jpg' },
-      { id: 'pin-25', fileName: '53a55675-ab63-4d50-a10b-b0472b18964b.jpg', lat: 35.7915, lng: -5.8532, place: 'Rmilat Stargazing Pines', date: 'Tangier', emoji: '☁️', imageUrl: '53a55675-ab63-4d50-a10b-b0472b18964b.jpg' },
-      { id: 'pin-26', fileName: '9e296d2c-4f37-49f5-840b-6b2d1a3ed1fc.jpg', lat: 35.7852, lng: -5.8119, place: 'Medina Zellige Courtyard', date: 'Tangier', emoji: '⛲', imageUrl: '9e296d2c-4f37-49f5-840b-6b2d1a3ed1fc.jpg' },
-      { id: 'pin-27', fileName: '6611a479-0503-472b-9966-083ff5e48be7.jpg', lat: 35.7842, lng: -5.8130, place: 'Grand Socco Skyline', date: 'Tangier', emoji: '🕌', imageUrl: '6611a479-0503-472b-9966-083ff5e48be7.jpg' },
-      { id: 'pin-28', fileName: '217ee923-f9a9-455d-9700-95ad31e9c086.jpg', lat: 35.7846, lng: -5.8109, place: 'Petit Socco Bench', date: 'Tangier', emoji: '🐾', imageUrl: '217ee923-f9a9-455d-9700-95ad31e9c086.jpg' },
-      { id: 'pin-29', fileName: '8c318f41-9281-4b77-8bd9-454c1ad6bb71.jpg', lat: 35.7772, lng: -5.8185, place: 'Boulevard de Paris Sunset', date: 'Tangier', emoji: '🌤️', imageUrl: '8c318f41-9281-4b77-8bd9-454c1ad6bb71.jpg' },
-      { id: 'pin-30', fileName: '40d90d75-9c51-4cb5-bfa8-25ed45854d59.jpg', lat: 35.7838, lng: -5.8148, place: 'Tangier Garden Walk', date: 'Tangier', emoji: '🌿', imageUrl: '40d90d75-9c51-4cb5-bfa8-25ed45854d59.jpg' },
-      { id: 'pin-31', fileName: 'ac073502-5491-416f-b54c-553bcde9a852.jpg', lat: 35.7872, lng: -5.8162, place: 'Starlit Blossoms in Tangier', date: 'Tangier', emoji: '🌺', imageUrl: 'ac073502-5491-416f-b54c-553bcde9a852.jpg' }
     ];
 
-    /* Helper: seamlessly falls back across folders & extensions (.jpg, .jpeg, .JPG, .JPEG, .webp, .png) in case-sensitive GitHub repos */
     function handlePinImgError(imgEl) {
-      const rawName = imgEl.dataset.fileName || imgEl.getAttribute('src') || '';
-      const cleanName = rawName.split('/').pop();
-      const baseName = cleanName.replace(/\.(jpg|jpeg|png|webp)$/i, '');
+      if (!imgEl) return;
+      const baseFile = imgEl.getAttribute('data-file-name');
+      if (!baseFile) {
+        imgEl.style.display = 'none';
+        if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'flex';
+        return;
+      }
 
-      const candidatePaths = [
-        `${baseName}.jpeg`,
-        `${baseName}.JPG`,
-        `${baseName}.JPEG`,
-        `${baseName}.webp`,
-        `${baseName}.png`,
-        `images/${baseName}.jpg`,
-        `images/${baseName}.jpeg`,
-        `photos/${baseName}.jpg`,
-        `photos/${baseName}.jpeg`,
-        `img/${baseName}.jpg`,
-        `assets/${baseName}.jpg`
+      const stem = baseFile.replace(/\.[^/.]+$/, '');
+      const candidates = [
+        `${stem}.jpg`,
+        `${stem}.jpeg`,
+        `${stem}.JPG`,
+        `${stem}.JPEG`,
+        `${stem}.webp`,
+        `${stem}.png`,
+        `images/${stem}.jpg`,
+        `photos/${stem}.jpg`,
+        `img/${stem}.jpg`,
+        `assets/${stem}.jpg`,
       ];
 
-      const attempt = parseInt(imgEl.dataset.retryAttempt || '0', 10);
-      if (attempt < candidatePaths.length) {
-        imgEl.dataset.retryAttempt = String(attempt + 1);
-        imgEl.src = candidatePaths[attempt];
+      const attemptIdx = parseInt(imgEl.getAttribute('data-fallback-idx') || '0', 10);
+      if (attemptIdx < candidates.length) {
+        imgEl.setAttribute('data-fallback-idx', String(attemptIdx + 1));
+        imgEl.src = candidates[attemptIdx];
         return;
       }
 
       imgEl.style.display = 'none';
       if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'flex';
+    }
+
+    function getGitHubRepoTarget() {
+      const host = window.location.hostname || '';
+      const pathParts = (window.location.pathname || '').split('/').filter(Boolean);
+      if (host.endsWith('.github.io')) {
+        const owner = host.replace('.github.io', '');
+        const repo = pathParts.length > 0 ? pathParts[0] : `${owner}.github.io`;
+        return { owner, repo, isHostedOnPages: true };
+      }
+      return { owner: DEFAULT_GITHUB_OWNER, repo: DEFAULT_GITHUB_REPO, isHostedOnPages: false };
+    }
+
+    /* Automatically discovers every image file in the entire GitHub repository (root & all subfolders) and reads its EXIF GPS metadata */
+    async function autoDiscoverGitHubRepoPhotos(forceRefresh = false) {
+      if (githubRepoSynced && !forceRefresh) return;
+      githubRepoSynced = true;
+
+      const { owner, repo, isHostedOnPages } = getGitHubRepoTarget();
+      const statusEl = document.getElementById('repoSyncStatus');
+      const heroBadge = document.getElementById('mapHeroBadge');
+      if (statusEl) statusEl.textContent = `Scanning ${owner}/${repo} for new photos & GPS...`;
+
+      const imageRegex = /\.(jpe?g|png|webp|heic)$/i;
+      let discoveredFiles = [];
+
+      // 1. Try recursive Git Tree API across main / master (discovers root + every nested folder in 1 call)
+      for (const branch of ['main', 'master']) {
+        try {
+          const treeUrl = `https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`;
+          const res = await fetch(treeUrl, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (data && Array.isArray(data.tree)) {
+            discoveredFiles = data.tree
+              .filter((node) => node.type === 'blob' && imageRegex.test(node.path))
+              .map((node) => ({
+                path: node.path,
+                name: node.path.split('/').pop(),
+                sha: node.sha || '',
+                downloadUrl: isHostedOnPages
+                  ? node.path
+                  : `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${node.path.split('/').map(encodeURIComponent).join('/')}`,
+              }));
+            break;
+          }
+        } catch (err) {
+          // Try next branch
+        }
+      }
+
+      // 2. Fallback to Contents API if tree endpoint wasn't available
+      if (discoveredFiles.length === 0) {
+        const foldersToCheck = ['', 'images', 'photos', 'img', 'assets'];
+        for (const folder of foldersToCheck) {
+          try {
+            const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${folder}`;
+            const res = await fetch(apiUrl, { cache: 'no-store' });
+            if (!res.ok) continue;
+            const items = await res.json();
+            if (!Array.isArray(items)) continue;
+            for (const item of items) {
+              if (item.type === 'file' && imageRegex.test(item.name)) {
+                const relPath = folder ? `${folder}/${item.name}` : item.name;
+                discoveredFiles.push({
+                  path: relPath,
+                  name: item.name,
+                  sha: item.sha || '',
+                  downloadUrl: isHostedOnPages ? relPath : (item.download_url || relPath),
+                });
+              }
+            }
+          } catch (err) {}
+        }
+      }
+
+      if (discoveredFiles.length === 0) {
+        if (statusEl) statusEl.textContent = `${TANGIER_MEMORY_PINS.length} memories pinned`;
+        return;
+      }
+
+      // Deterministic slight offset around Tangier for any photo whose camera had GPS turned off
+      function fallbackTangierCoords(seedStr) {
+        let hash = 0;
+        for (let i = 0; i < seedStr.length; i++) {
+          hash = (hash * 31 + seedStr.charCodeAt(i)) | 0;
+        }
+        const norm1 = ((hash & 0xffff) / 0xffff) - 0.5;
+        const norm2 = (((hash >> 16) & 0xffff) / 0xffff) - 0.5;
+        return {
+          lat: 35.7855 + norm1 * 0.016,
+          lng: -5.8185 + norm2 * 0.018,
+        };
+      }
+
+      // Process discovered photos in parallel batches of 6 for fast loading
+      const batchSize = 6;
+      for (let i = 0; i < discoveredFiles.length; i += batchSize) {
+        const batch = discoveredFiles.slice(i, i + batchSize);
+        await Promise.all(
+          batch.map(async (fileItem, batchIdx) => {
+            const baseId = fileItem.name.replace(/\.[^/.]+$/, '').toLowerCase();
+            const { gps, dateStr } = await extractPhotoMetadata(fileItem.downloadUrl);
+            const hasValidGps = gps && isFinite(gps.latitude) && isFinite(gps.longitude);
+
+            const matched = TANGIER_MEMORY_PINS.find(
+              (p) =>
+                p.fileName.toLowerCase() === fileItem.name.toLowerCase() ||
+                p.fileName.replace(/\.[^/.]+$/, '').toLowerCase() === baseId
+            );
+
+            if (matched) {
+              matched.fileName = fileItem.name;
+              matched.imageUrl = fileItem.downloadUrl;
+              if (hasValidGps) {
+                matched.lat = gps.latitude;
+                matched.lng = gps.longitude;
+              }
+              if (dateStr) {
+                matched.date = dateStr;
+                if (matched.place === 'Tangier Memory') matched.place = dateStr;
+              }
+            } else {
+              const fb = fallbackTangierCoords(fileItem.path);
+              TANGIER_MEMORY_PINS.push({
+                id: `gh-${fileItem.sha ? fileItem.sha.slice(0, 8) : i + batchIdx}-${baseId.slice(0, 8)}`,
+                fileName: fileItem.name,
+                lat: hasValidGps ? gps.latitude : fb.lat,
+                lng: hasValidGps ? gps.longitude : fb.lng,
+                place: dateStr || 'Tangier Memory',
+                date: dateStr || 'Tangier',
+                emoji: '📸',
+                imageUrl: fileItem.downloadUrl,
+              });
+            }
+          })
+        );
+      }
+
+      renderTangierMarkers();
+      fitAllTangierPins();
+      if (heroBadge) heroBadge.textContent = `Gift Two • ${TANGIER_MEMORY_PINS.length} Memories Across Tangier`;
+      if (statusEl) statusEl.textContent = `Auto-synced ${discoveredFiles.length} photos from ${owner}/${repo}`;
     }
 
     let tangierMap = null;
@@ -750,86 +873,6 @@
         gps = null;
       }
       return { gps, dateStr };
-    }
-
-    /* Automatically discovers every image file in the GitHub Pages repository folder and reads its EXIF GPS metadata */
-    async function autoDiscoverGitHubRepoPhotos() {
-      if (githubRepoSynced) return;
-      githubRepoSynced = true;
-
-      const host = window.location.hostname || '';
-      const pathParts = (window.location.pathname || '').split('/').filter(Boolean);
-      let owner = '';
-      let repo = '';
-
-      if (host.endsWith('.github.io')) {
-        owner = host.replace('.github.io', '');
-        repo = pathParts.length > 0 ? pathParts[0] : `${owner}.github.io`;
-      } else {
-        return;
-      }
-
-      const statusEl = document.getElementById('repoSyncStatus');
-      if (statusEl) statusEl.textContent = 'Scanning GitHub folder for photos & EXIF GPS...';
-
-      const foldersToCheck = ['', 'images', 'photos', 'img', 'assets'];
-      const imageRegex = /\.(jpe?g|png|webp|heic)$/i;
-      let discoveredCount = 0;
-
-      for (const folder of foldersToCheck) {
-        try {
-          const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${folder}`;
-          const res = await fetch(apiUrl);
-          if (!res.ok) continue;
-          const items = await res.json();
-          if (!Array.isArray(items)) continue;
-
-          for (const item of items) {
-            if (item.type !== 'file' || !imageRegex.test(item.name)) continue;
-
-            const relPath = folder ? `${folder}/${item.name}` : item.name;
-            const baseId = item.name.replace(/\.[^/.]+$/, '').toLowerCase();
-            const { gps, dateStr } = await extractPhotoMetadata(relPath);
-
-            const hasValidGps = gps && isFinite(gps.latitude) && isFinite(gps.longitude);
-            const matched = TANGIER_MEMORY_PINS.find(
-              (p) => p.fileName.toLowerCase() === item.name.toLowerCase() || p.fileName.replace(/\.[^/.]+$/, '').toLowerCase() === baseId
-            );
-
-            if (matched) {
-              matched.fileName = item.name;
-              matched.imageUrl = relPath;
-              if (hasValidGps) {
-                matched.lat = gps.latitude;
-                matched.lng = gps.longitude;
-              }
-              if (dateStr) matched.date = dateStr;
-            } else {
-              TANGIER_MEMORY_PINS.push({
-                id: `gh-${item.sha ? item.sha.slice(0, 8) : Date.now()}-${discoveredCount}`,
-                fileName: item.name,
-                lat: hasValidGps ? gps.latitude : 35.7855 + (Math.random() - 0.5) * 0.014,
-                lng: hasValidGps ? gps.longitude : -5.8185 + (Math.random() - 0.5) * 0.014,
-                place: dateStr || 'Tangier Memory',
-                date: dateStr || 'Tangier',
-                emoji: '📸',
-                imageUrl: relPath,
-              });
-            }
-            discoveredCount++;
-          }
-        } catch (err) {
-          // Ignore missing optional subfolders
-        }
-      }
-
-      if (discoveredCount > 0) {
-        renderTangierMarkers();
-        fitAllTangierPins();
-        if (statusEl) statusEl.textContent = `Synced ${TANGIER_MEMORY_PINS.length} photos from GitHub folder`;
-      } else if (statusEl) {
-        statusEl.textContent = 'Tap any card to fly to its spot';
-      }
     }
 
     function getPinArtworkHtml(pin, index, large = false) {
